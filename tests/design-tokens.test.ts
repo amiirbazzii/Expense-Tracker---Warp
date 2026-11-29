@@ -199,16 +199,16 @@ describe('Ink Success Token (Scoped Light-Theme Green Text Contrast Fix)', () =>
     return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
   }
 
-  it('defines --ink-success in :root (light default) as #008f66', () => {
+  it('defines --ink-success in :root (light default) as #006B4F', () => {
     const rootBlock = tokensContent.split('@media')[0];
     const value = extractToken('--ink-success', rootBlock);
-    expect(value).toBe('#008f66');
+    expect(value).toBe('#006B4F');
   });
 
-  it('defines --ink-success in [data-theme="light"] explicitly as #008f66', () => {
+  it('defines --ink-success in [data-theme="light"] explicitly as #006B4F', () => {
     const lightBlock = tokensContent.split('[data-theme="light"]')[1].split('}')[0];
     const value = extractToken('--ink-success', lightBlock);
-    expect(value).toBe('#008f66');
+    expect(value).toBe('#006B4F');
   });
 
   it('defines --ink-success in [data-theme="dark"] explicitly as #10B981', () => {
@@ -218,22 +218,22 @@ describe('Ink Success Token (Scoped Light-Theme Green Text Contrast Fix)', () =>
   });
 
   it('meets WCAG AA 4.5:1 on light default surface-raised (#FFFFFF)', () => {
-    const ratio = contrastRatio('#008f66', '#FFFFFF');
+    const ratio = contrastRatio('#006B4F', '#FFFFFF');
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 
   it('meets WCAG AA 4.5:1 on light surface-hover (#E8E8E8) — TotalBalanceCard button default', () => {
-    const ratio = contrastRatio('#008f66', '#E8E8E8');
+    const ratio = contrastRatio('#006B4F', '#E8E8E8');
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 
   it('meets WCAG AA 4.5:1 on light surface-active (#DCDCDC) — TotalBalanceCard button active', () => {
-    const ratio = contrastRatio('#008f66', '#DCDCDC');
+    const ratio = contrastRatio('#006B4F', '#DCDCDC');
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 
   it('meets WCAG AA 4.5:1 on light surface-sunken (#F4F4F4) — CardList row hover', () => {
-    const ratio = contrastRatio('#008f66', '#F4F4F4');
+    const ratio = contrastRatio('#006B4F', '#F4F4F4');
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 
