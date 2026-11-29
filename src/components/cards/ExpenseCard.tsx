@@ -15,12 +15,14 @@ import { Doc, Id } from "../../../convex/_generated/dataModel";
 import { useSettings } from "@/contexts/SettingsContext";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { DropdownMenu } from "@/components/DropdownMenu";
+import { TransactionBalanceMenuRow } from "@/components/cards/TransactionBalanceMenuRow";
 
 type ExpenseItem = (
   | Doc<"expenses">
   | Omit<Doc<"expenses">, "_id" | "userId">
 ) & {
   status?: "pending" | "failed";
+  balanceAfterTransaction?: number;
   _id: string | Id<"expenses">;
 };
 
@@ -86,6 +88,10 @@ export function ExpenseCard({
   }, []);
 
   const isOffline = !!status;
+  const hasTransactionBalance = expense.balanceAfterTransaction !== undefined;
+  const transactionActionPadding = hasTransactionBalance
+    ? "px-4"
+    : "pl-4 pr-7";
 
   const forText =
     expense.for && expense.for.length > 0
@@ -171,11 +177,11 @@ export function ExpenseCard({
           )}
         </div>
       </div>
-      <DropdownMenu isOpen={isMenuOpen}>
+      <DropdownMenu isOpen={isMenuOpen} flushRight>
         {status === "failed" && onRetry && (
           <button
             onClick={handleRetry}
-            className="flex items-center w-full px-4 py-2 text-sm text-ink-link hover:bg-surface-hover text-left"
+            className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-ink-link hover:bg-surface-hover text-left`}
           >
             <RefreshCw size={14} className="mr-2" />
             Retry Sync
@@ -185,7 +191,7 @@ export function ExpenseCard({
         {status !== "failed" && (
           <button
             onClick={handleEdit}
-            className="flex items-center w-full px-4 py-2 text-sm text-ink-primary hover:bg-surface-hover text-left"
+            className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-ink-primary hover:bg-surface-hover text-left`}
           >
             <Edit size={14} className="mr-2" />
             Edit
@@ -193,11 +199,14 @@ export function ExpenseCard({
         )}
         <button
           onClick={handleDelete}
-          className="flex items-center w-full px-4 py-2 text-sm text-danger-text hover:bg-surface-hover text-left"
+          className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-danger-text hover:bg-surface-hover text-left`}
         >
           <Trash2 size={14} className="mr-2" />
           Delete
         </button>
+        <TransactionBalanceMenuRow
+          balance={expense.balanceAfterTransaction}
+        />
       </DropdownMenu>
     </motion.div>
   );

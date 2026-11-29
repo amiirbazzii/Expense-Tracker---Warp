@@ -12,6 +12,7 @@
 import { localStorageManager } from "../storage/LocalStorageManager";
 import { mutationQueue } from "../queue/MutationQueueManager";
 import { addTombstone } from "../sync/tombstones";
+import { calculateRecentTransactionBalances } from "./transactionBalances";
 
 // ── Public types ────────────────────────────────────────────────────────
 
@@ -28,6 +29,8 @@ export interface ExpenseDoc {
   cardId?: string;
   loanId?: string;
   installmentIndex?: number;
+  /** Present only on the 30 newest valid income/expense rows. */
+  balanceAfterTransaction?: number;
   /** Local sync state; "failed" means the server rejected this row's mutation. */
   syncStatus?: "pending" | "synced" | "failed";
 }
@@ -43,6 +46,8 @@ export interface IncomeDoc {
   source: string;
   category: string;
   notes?: string;
+  /** Present only on the 30 newest valid income/expense rows. */
+  balanceAfterTransaction?: number;
   syncStatus?: "pending" | "synced" | "failed";
 }
 
@@ -258,10 +263,23 @@ export class LocalDataStore {
     const dedupedCards = this.deduplicateEntities(cards);
     const dedupedIncomeCategories = this.deduplicateEntities(incomeCategories);
     const dedupedLoans = this.deduplicateEntities(loans);
+    const recentBalances = calculateRecentTransactionBalances(
+      dedupedExpenses,
+      dedupedIncome,
+      dedupedCards,
+    );
+    const withRecentBalance = <T extends { id: string }>(entity: T) => ({
+      ...entity,
+      balanceAfterTransaction: recentBalances.get(entity.id),
+    });
 
     this.snapshot = {
-      expenses: dedupedExpenses.map(this.toExpenseDoc),
-      income: dedupedIncome.map(this.toIncomeDoc),
+      expenses: dedupedExpenses.map((expense) =>
+        this.toExpenseDoc(withRecentBalance(expense)),
+      ),
+      income: dedupedIncome.map((income) =>
+        this.toIncomeDoc(withRecentBalance(income)),
+      ),
       categories: [
         ...dedupedCategories.map(this.toCategoryDoc),
         ...dedupedIncomeCategories.map((c) => ({
@@ -824,6 +842,7 @@ export class LocalDataStore {
     cardId: e.cardId,
     loanId: e.loanId,
     installmentIndex: e.installmentIndex,
+    balanceAfterTransaction: e.balanceAfterTransaction,
     syncStatus: e.syncStatus,
   });
 
@@ -837,6 +856,7 @@ export class LocalDataStore {
     source: i.source,
     category: i.category,
     notes: i.notes,
+    balanceAfterTransaction: i.balanceAfterTransaction,
     syncStatus: i.syncStatus,
   });
 

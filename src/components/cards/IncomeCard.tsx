@@ -10,9 +10,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useSettings } from "@/contexts/SettingsContext";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { DropdownMenu } from "@/components/DropdownMenu";
+import { TransactionBalanceMenuRow } from "@/components/cards/TransactionBalanceMenuRow";
 
 interface IncomeCardProps {
-  income: Doc<"income">;
+  income: Doc<"income"> & { balanceAfterTransaction?: number };
   cardName: string;
   onDelete: (incomeId: Id<"income">) => void;
   status?: "pending" | "failed";
@@ -37,6 +38,10 @@ export function IncomeCard({
   const cardRef = useRef<HTMLDivElement>(null);
   const hasNotes =
     typeof income.notes === "string" && income.notes.trim().length > 0;
+  const hasTransactionBalance = income.balanceAfterTransaction !== undefined;
+  const transactionActionPadding = hasTransactionBalance
+    ? "px-4"
+    : "pl-4 pr-7";
 
   const handleDelete = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -154,14 +159,14 @@ export function IncomeCard({
           )}
         </div>
       </div>
-      <DropdownMenu isOpen={isMenuOpen}>
+      <DropdownMenu isOpen={isMenuOpen} flushRight>
         {status === "failed" && onRetry && (
           <button
             onClick={(e) => {
               e.stopPropagation();
               onRetry(income._id);
             }}
-            className="flex items-center w-full px-4 py-2 text-sm text-ink-link hover:bg-surface-hover text-left"
+            className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-ink-link hover:bg-surface-hover text-left`}
           >
             <svg
               className="w-3.5 h-3.5 mr-2"
@@ -183,7 +188,7 @@ export function IncomeCard({
         {status !== "failed" && (
           <button
             onClick={handleEdit}
-            className="flex items-center w-full px-4 py-2 text-sm text-ink-primary hover:bg-surface-hover text-left"
+            className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-ink-primary hover:bg-surface-hover text-left`}
           >
             <Edit size={14} className="mr-2" />
             Edit
@@ -191,11 +196,14 @@ export function IncomeCard({
         )}
         <button
           onClick={handleDelete}
-          className="flex items-center w-full px-4 py-2 text-sm text-danger-text hover:bg-surface-hover text-left"
+          className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-danger-text hover:bg-surface-hover text-left`}
         >
           <Trash2 size={14} className="mr-2" />
           Delete
         </button>
+        <TransactionBalanceMenuRow
+          balance={income.balanceAfterTransaction}
+        />
       </DropdownMenu>
     </motion.div>
   );
