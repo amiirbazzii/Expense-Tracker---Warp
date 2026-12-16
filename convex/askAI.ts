@@ -148,12 +148,7 @@ export const parse = action({
       throw new ConvexError({ code: "HOURLY_LIMIT", retryAt });
     const output = await completion(stage, input);
     if (stage === "filters") {
-      let plan;
-      try {
-        plan = JSON.parse(output);
-      } catch {
-        throw new ConvexError("Invalid response");
-      }
+      const plan = parseFilters(output);
       if (plan?.kind === "clarify" && typeof plan.question === "string") {
         await ctx.runMutation(internal.askAI.reserve, {
           token,
@@ -161,6 +156,7 @@ export const parse = action({
           stage: "clarification",
         });
       }
+      return JSON.stringify(plan);
     }
     return output;
   },
@@ -208,6 +204,29 @@ async function completion(
     .trim();
 }
 
+function parseFilters(json: string) {
+  // The model sometimes repeats the recipient as a purchase keyword.
+  // That would match every title containing the name, even unrelated purchases.
+  try {
+    return JSON.parse(json, (_key, item) => {
+      if (
+        typeof item?.person === "string" &&
+        item.person.trim() &&
+        Array.isArray(item.terms)
+      ) {
+        const person = item.person.trim().toLowerCase();
+        item.terms = item.terms.filter(
+          (term: unknown) =>
+            typeof term !== "string" || term.trim().toLowerCase() !== person,
+        );
+      }
+      return item;
+    });
+  } catch {
+    throw new ConvexError("Invalid response");
+  }
+}
+
 // Manual integration check. Only synthetic questions leave Convex.
 export const smokeTest = internalAction({
   args: {},
@@ -230,6 +249,18 @@ export const smokeTest = internalAction({
       if (e instanceof ConvexError) return { error: e.data };
       throw e;
     });
-    return { time, filters };
+    const growth = await completion("filters", {
+      ...input,
+      latest:
+        "این ماه نسبت به ماه قبل کدوم دسته بیشترین رشد درصدی هزینه رو داشته؟",
+    });
+    return {
+      time,
+      filters:
+        typeof filters === "string"
+          ? JSON.stringify(parseFilters(filters))
+          : filters,
+      growth: parseFilters(growth),
+    };
   },
 });
