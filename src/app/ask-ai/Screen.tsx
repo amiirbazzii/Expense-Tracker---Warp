@@ -1,0 +1,333 @@
+"use client";
+import { MAX_INPUT } from "../../../convex/aiLimits";
+import styles from "./chat.module.css";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpRight, BotMessageSquare, History, Plus } from "lucide-react";
+import { useMutation, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
+import { api } from "../../../convex/_generated/api";
+import AppHeader from "@/components/AppHeader";
+import { BottomSheet } from "@/components/BottomSheet";
+import { useAuth } from "@/contexts/AuthContext";
+import { useSettings } from "@/contexts/SettingsContext";
+import { useLocalData } from "@/hooks/useLocalData";
+import { dataStore, idbReady } from "@/lib/storage/idb";
+import type { Chat } from "@/features/ask-ai/answer";
+import { ConnectionError, requestAnswer } from "@/features/ask-ai/request";
+
+export default function Page() {
+  const { user, token } = useAuth();
+  return (
+    user && token && (
+      <Conversation key={user._id} owner={user._id} token={token} />
+    )
+  );
+}
+
+function time(at: number) {
+  return (
+    <time className="block mt-1 text-xs opacity-60">
+      {new Date(at).toLocaleTimeString("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+      })}
+    </time>
+  );
+}
+
+function Conversation({ owner, token }: { owner: string; token: string }) {
+  const { settings, isLoading: loadingSettings } = useSettings();
+  const data = useLocalData();
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  const save = useMutation(api.askAI.save);
+  const recent = useQuery(api.askAI.recent, { token });
+  const [history, setHistory] = useState<Chat[]>([]);
+  const [active, setActive] = useState<Chat>();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState<Chat["turns"][number]>();
+  const [error, setError] = useState("");
+  const list = useRef<HTMLDivElement>(null);
+  const key = "ask-ai:" + owner;
+  useEffect(() => {
+    let mounted = true;
+    async function restore() {
+      await idbReady;
+      const local = (await dataStore.getItem<Chat[]>(key)) ?? [];
+      if (!mounted) return;
+      const merged = new Map(local.map((c) => [c.chatId, c]));
+      for (const { chatId, turns, updatedAt } of recent ?? []) {
+        const old = merged.get(chatId);
+        if (!old || old.updatedAt < updatedAt)
+          merged.set(chatId, { chatId, turns, updatedAt });
+      }
+      const sorted = [...merged.values()].sort(
+        (a, b) => b.updatedAt - a.updatedAt,
+      );
+      setHistory(sorted);
+      if (recent) await dataStore.setItem(key, sorted);
+    }
+    restore().catch(() => setError("Could not load local history."));
+    return () => {
+      mounted = false;
+    };
+  }, [key, recent]);
+  useEffect(() => {
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [active, sending, error]);
+  function select(chat?: Chat) {
+    request.current = null;
+    setActive(chat);
+    setDraft("");
+    setOpen(false);
+    setError("");
+  }
+  async function send() {
+    const question = draft.trim();
+    if (!question || sending || loadingSettings || data.isLoading) return;
+    const fa = /[\u0600-\u06ff]/.test(question) || settings?.language === "fa";
+    const controller = new AbortController();
+    request.current = controller;
+    const sent = Date.now();
+    setSending({ question, sent, received: 0, pending: false, answer: "" });
+    setDraft("");
+    setError("");
+    const turns = active?.turns ?? [];
+    const chatId = active?.chatId ?? crypto.randomUUID();
+    const last = turns.at(-1);
+    const questionId = chatId + ":" + (last?.pending ? last.sent : sent);
+    try {
+      const result = await requestAnswer(
+        controller,
+        token,
+        questionId,
+        question,
+        turns,
+        data,
+        settings ?? { currency: "USD", calendar: "gregorian" },
+      );
+      const chat: Chat = {
+        chatId,
+        updatedAt: Date.now(),
+        turns: [...turns, { question, sent, received: Date.now(), ...result }],
+      };
+      setActive(chat);
+      const next = [chat, ...history.filter((c) => c.chatId !== chat.chatId)];
+      setHistory(next);
+      try {
+        await idbReady;
+        await dataStore.setItem(key, next);
+      } catch {
+        setError("Could not save on this device.");
+      }
+      // A stalled history sync must never lock the composer or new chat.
+      void save({ token, chatId: chat.chatId, turns: chat.turns }).catch(() => {
+        if (request.current === controller) {
+          setError(fa ? "گفت‌وگو با سرور همگام نشد." : "Could not sync this chat.");
+        }
+      });
+    } catch (e) {
+      setDraft(draft);
+      if (e instanceof ConnectionError) {
+        setError(fa
+          ? "اتصال اینترنت ضعیف یا قطع شده و هوش مصنوعی نتوانست به پیامت پاسخ بدهد. اتصال را بررسی کن و پیام را دوباره بفرست."
+          : "Your internet connection is weak or offline. Ask AI couldn’t answer your message. Check your connection and send it again.");
+        return;
+      }
+      if (e instanceof ConvexError && e.data?.code === "HOURLY_LIMIT") {
+        const retry = new Date(e.data.retryAt).toLocaleTimeString("en-GB");
+        setError(
+          fa
+            ? "سقف ۱۰ سؤال در ۶۰ دقیقه پر شده. از ساعت " +
+                retry +
+                " دوباره امتحان کن."
+            : "You’ve reached 10 questions in 60 minutes. Try again at " +
+                retry +
+                ".",
+        );
+        return;
+      }
+      setError(
+        e instanceof ConvexError &&
+          (e.data === "OPENROUTER_API_KEY" || e.data === "OpenRouter 401")
+          ? "Check OPENROUTER_API_KEY in Convex to enable Ask AI."
+          : fa ? "هوش مصنوعی نتوانست پاسخ بدهد. دوباره امتحان کن." : "Ask AI couldn’t answer. Please try again.",
+      );
+    } finally {
+      setSending(undefined);
+    }
+  }
+  // Replace the pending turn as soon as its answer arrives.
+  const turns = active?.turns ?? [];
+  const visibleTurns =
+    sending && turns.at(-1)?.sent !== sending.sent
+      ? [...turns, sending]
+      : turns;
+  const ready =
+    !!draft.trim() && !sending && !loadingSettings && !data.isLoading;
+  return (
+    <main
+      className="flex flex-col h-dvh pt-[69px] bg-surface-app text-ink-primary"
+      dir="ltr"
+    >
+      <AppHeader
+        title="Ask AI"
+        right={
+          <div className="flex">
+            <button
+              className="grid place-items-center size-11"
+              disabled={!!sending}
+              aria-label="Chat history"
+              onClick={() => setOpen(true)}
+            >
+              <History size={21} />
+            </button>
+            <button
+              className="grid place-items-center size-11"
+              disabled={!!sending}
+              aria-label="New chat"
+              onClick={() => select()}
+            >
+              <Plus size={23} />
+            </button>
+          </div>
+        }
+      />
+      <div
+        ref={list}
+        className="flex-1 overflow-y-auto"
+        style={{
+          backgroundImage:
+            "radial-gradient(color-mix(in srgb,var(--ink-primary) 6%,transparent) 0.8px, transparent 1px)",
+          backgroundSize: "11px 11px",
+        }}
+      >
+        <div
+          role="log"
+          className="max-w-md mx-auto px-4 py-7 space-y-8 text-sm leading-5 break-words"
+        >
+          {!active && !sending && (
+            <div className="pt-[22vh] text-center space-y-3">
+              <BotMessageSquare className="mx-auto" size={28} />
+              <h2 className="font-bold text-lg">Ask AI</h2>
+              <button
+                className="border border-border-subtle rounded-lg bg-surface-raised px-4 py-3"
+                onClick={(e) => setDraft(e.currentTarget.innerText)}
+              >
+                {settings?.language === "fa"
+                  ? "این ماه چقدر خرج کردم؟"
+                  : "How much did I spend this month?"}
+              </button>
+              <p className="text-xs text-ink-secondary">
+                10 questions per hour · 500 characters each. OpenRouter receives
+                your question and up to 5 previous messages. Calculated totals
+                stay private.
+              </p>
+            </div>
+          )}
+          {visibleTurns.map((t) => (
+            <div key={t.sent} className={`space-y-8 ${styles.arrive}`}>
+              <div className="ml-auto w-fit max-w-[77%] bg-[#121212] text-white rounded px-4 pt-4 pb-2">
+                <p dir="auto">{t.question}</p>
+                {time(t.sent)}
+              </div>
+              <div className="border-l border-dashed border-border-default pl-4 max-w-[85%] space-y-2">
+                <div className="flex gap-1.5 items-center text-xs font-bold">
+                  <BotMessageSquare size={16} />
+                  AI Answer
+                </div>
+                {t.received ? (
+                  <>
+                    <p
+                      dir="auto"
+                      className={`whitespace-pre-line ${styles.arrive}`}
+                    >
+                      {t.answer}
+                    </p>
+                    {time(t.received)}
+                  </>
+                ) : (
+                  <div role="status" className={styles.typing}>
+                    <span className="sr-only">Thinking…</span>
+                    <i />
+                    <i />
+                    <i />
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+          {error && (
+            <p role="alert" dir="auto" className="text-danger-text">
+              {error}
+            </p>
+          )}
+        </div>
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send();
+        }}
+        className="border-t border-border-subtle pb-[max(12px,env(safe-area-inset-bottom))]"
+      >
+        <div className="flex items-center max-w-md mx-auto pl-6 pr-3 py-1">
+          <input
+            dir="auto"
+            aria-label="Message"
+            readOnly={!!sending}
+            value={draft}
+            maxLength={MAX_INPUT}
+            onChange={(e) => setDraft(e.target.value.slice(0, MAX_INPUT))}
+            placeholder="Type a message . . ."
+            className="flex-1 min-w-0 bg-transparent text-sm font-semibold placeholder:font-normal placeholder:text-ink-disabled outline-none py-3"
+          />
+          {draft.length >= MAX_INPUT - 50 && (
+            <span
+              aria-live="polite"
+              className="text-xs tabular-nums text-ink-secondary"
+            >
+              {draft.length}/{MAX_INPUT}
+            </span>
+          )}
+          <button
+            aria-label="Send"
+            disabled={!ready}
+            className={`size-11 grid place-items-center disabled:text-ink-disabled ${styles.send}`}
+          >
+            <ArrowUpRight size={23} />
+          </button>
+        </div>
+      </form>
+      <BottomSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Chat history"
+      >
+        <div className="max-h-[55dvh] overflow-y-auto">
+          {!history.length && (
+            <p className="py-4 text-ink-secondary">No conversations yet</p>
+          )}
+          {history.map((c) => (
+            <button
+              key={c.chatId}
+              onClick={() => select(c)}
+              className="w-full text-left border-b border-border-subtle py-3"
+            >
+              <span dir="auto" className="block truncate">
+                {c.turns[0].question}
+              </span>
+              <span className="text-xs text-ink-secondary">
+                {new Date(c.updatedAt).toLocaleDateString()} ·{" "}
+                {recent?.some((r) => r.chatId === c.chatId)
+                  ? "Synced"
+                  : "On this device"}
+              </span>
+            </button>
+          ))}
+        </div>
+      </BottomSheet>
+    </main>
+  );
+}

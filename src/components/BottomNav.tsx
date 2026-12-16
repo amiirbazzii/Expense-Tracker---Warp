@@ -1,11 +1,9 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import Link from "next/link";
+import { appLink } from "@/lib/appNavigation";
 import { motion } from "framer-motion";
 import { CirclePlus, ChartPie, Settings } from "lucide-react";
-
-const MotionLink = motion.create(Link);
 
 const navItems = [
   {
@@ -23,7 +21,7 @@ const navItems = [
     icon: Settings,
     label: "Setting",
   },
-];
+] as const;
 
 export function BottomNav() {
   const pathname = usePathname();
@@ -37,9 +35,10 @@ export function BottomNav() {
           const Icon = item.icon;
 
           return (
-            <MotionLink
+            <motion.a
               key={item.href}
-              href={item.href}
+              {...appLink(item.href)}
+              aria-current={isActive ? "page" : undefined}
               whileTap={{ scale: 0.95 }}
               className={`flex flex-col items-center p-2 min-w-[44px] min-h-[44px] justify-center ${isActive ? "text-ink-primary" : "text-ink-tertiary"
                 }`}
@@ -47,7 +46,7 @@ export function BottomNav() {
               <Icon size={24} className={isActive ? "stroke-[2.5px]" : "stroke-[2px]"} />
               <span className={`text-xs mt-1 ${isActive ? "font-semibold text-ink-primary" : "font-normal text-ink-tertiary"
                 }`}>{item.label}</span>
-            </MotionLink>
+            </motion.a>
           );
         })}
       </div>

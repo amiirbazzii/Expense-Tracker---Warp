@@ -1,15 +1,12 @@
 "use client";
 
-import dynamic from 'next/dynamic';
+import { Line } from 'react-chartjs-2';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler, Chart } from 'chart.js';
 import { motion } from "framer-motion";
 import { useSettings } from "@/contexts/SettingsContext";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { CHART_AXIS, CHART_MUTED, CHART_GRADIENT_END } from "@/lib/design/chartColors";
-
-// Dynamically import Line to disable SSR for Chart.js components
-const Line = dynamic(() => import('react-chartjs-2').then(m => m.Line), { ssr: false });
 
 interface DailySpendingChartProps {
   dailyTotals: Record<string, number>;

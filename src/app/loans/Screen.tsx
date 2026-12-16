@@ -1,0 +1,294 @@
+"use client";
+
+import React, { useState, useMemo, useEffect } from "react";
+import { motion } from "framer-motion";
+import { BottomNav } from "@/components/BottomNav";
+import AppHeader from "@/components/AppHeader";
+import { Plus, ChevronRight } from "lucide-react";
+import { DateFilterHeader } from "@/components/DateFilterHeader";
+import moment from "jalali-moment";
+import { useSettings } from "@/contexts/SettingsContext";
+import { toast } from "sonner";
+import { Button } from "@/components/Button";
+
+
+// Import loan components
+import { LoanCard } from "@/features/loans/components/LoanCard";
+import { LoanDetailsSheet } from "@/features/loans/components/LoanDetailsSheet";
+import { LoanForm } from "@/features/loans/components/LoanForm";
+
+import { LoanSummaryCards } from "@/features/loans/components/LoanSummaryCards";
+import { PayInstallmentSheet } from "@/features/loans/components/PayInstallmentSheet";
+import { useLoanData } from "@/features/loans/hooks/useLoanData";
+import { Loan } from "@/features/loans/types";
+import {
+  installmentIndexForMonth,
+  isInstallmentPaid,
+  type LoanCalendar,
+} from "@/features/loans/schedule";
+
+export default function LoansPage() {
+  const { settings } = useSettings();
+  const isJalali = settings?.calendar === "jalali";
+
+  // Keep the viewed month as a date so each loan can interpret it in its own calendar.
+  const [currentDate, setCurrentDate] = useState(() => moment());
+
+  useEffect(() => {
+    moment.locale(isJalali ? "fa" : "en");
+  }, [isJalali]);
+
+  // Loan data hook
+  const {
+    loans,
+    summary,
+    isLoading,
+    createLoan,
+    updateLoan,
+    deleteLoan,
+  } = useLoanData();
+
+  // UI state
+  const [showForm, setShowForm] = useState(false);
+  const [editingLoan, setEditingLoan] = useState<Loan | null>(null);
+  const [selectedLoan, setSelectedLoan] = useState<
+    (Loan & { installmentIndex: number }) | null
+  >(null);
+
+  const [showPaySheet, setShowPaySheet] = useState(false);
+
+  // Details view: the card's primary action shows this read-only sheet;
+  // editing is an explicit step from inside it.
+  const [detailsLoan, setDetailsLoan] = useState<
+    (Loan & { installmentIndex: number; isInstallmentPaid: boolean }) | null
+  >(null);
+  const [showDetails, setShowDetails] = useState(false);
+
+  // Handle month navigation
+  const handleNextMonth = () => {
+    if (isLoading) return;
+    setCurrentDate((d) => d.clone().add(1, "month"));
+  };
+
+  const handlePreviousMonth = () => {
+    if (isLoading) return;
+    setCurrentDate((d) => d.clone().subtract(1, "month"));
+  };
+
+  // Filter loans for the selected month
+  const filteredLoans = useMemo(() => {
+    if (!loans) return [];
+    const viewedDate = new Date(currentDate.valueOf());
+    return loans
+      .map((loan) => {
+        const installmentIndex = installmentIndexForMonth(loan, viewedDate);
+        if (installmentIndex === null) return null;
+        return {
+          ...loan,
+          installmentIndex,
+          isInstallmentPaid: isInstallmentPaid(loan, viewedDate),
+        };
+      })
+      .filter(
+        (loan): loan is Loan & { installmentIndex: number; isInstallmentPaid: boolean } =>
+          loan !== null,
+      )
+      .sort((a, b) => {
+        if (a.isInstallmentPaid === b.isInstallmentPaid) return 0;
+        return a.isInstallmentPaid ? 1 : -1;
+      });
+  }, [loans, currentDate]);
+
+  // Header text in the user's calendar (Jalali month/year for Jalali users).
+  const monthName = isJalali
+    ? currentDate.format("jMMMM")
+    : currentDate.format("MMMM");
+  const displayYear = isJalali
+    ? currentDate.format("jYYYY")
+    : currentDate.format("YYYY");
+
+  // Handlers
+  const handlePayInstallment = (loan: Loan & { installmentIndex: number }) => {
+    setSelectedLoan(loan);
+    setShowPaySheet(true);
+  };
+
+  const handleViewDetails = (
+    loan: Loan & { installmentIndex: number; isInstallmentPaid: boolean },
+  ) => {
+    setDetailsLoan(loan);
+    setShowDetails(true);
+  };
+
+  const handleEditLoan = (loan: Loan) => {
+    setShowDetails(false);
+    setEditingLoan(loan);
+    setShowForm(true);
+  };
+
+  const handleDeleteLoan = async (loan: Loan) => {
+    if (confirm(`Are you sure you want to delete "${loan.name}"?`)) {
+      try {
+        // useLoanData writes locally and enqueues the Convex mutation; doing
+        // the local delete here as well produced a second, unroutable queue
+        // entry and a duplicate delete upstream.
+        await deleteLoan(loan._id);
+        toast.success("Loan deleted successfully!");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Failed to delete loan.");
+      }
+    }
+  };
+
+  const handleFormSubmit = async (data: {
+    name: string;
+    totalAmount: number;
+    totalInstallments: number;
+    paidInstallments: number;
+    installmentAmount: number;
+    monthlyPaymentDay: number;
+    startMonth: number;
+    startYear: number;
+    calendar: LoanCalendar;
+  }) => {
+    if (editingLoan) {
+      await updateLoan(editingLoan._id, data);
+      toast.success("Loan updated successfully!");
+    } else {
+      await createLoan(data);
+      toast.success("Loan created successfully!");
+    }
+    setShowForm(false);
+    setEditingLoan(null);
+  };
+
+  const handlePayComplete = () => {
+    setShowPaySheet(false);
+    // Toast is shown in PayInstallmentSheet component
+  };
+
+  const hasLoans = loans && loans.length > 0;
+
+  return (
+    <>
+      <div className="min-h-screen bg-surface-page">
+        <AppHeader
+          right={
+            hasLoans ? (
+              <Button
+                variant="secondary"
+                size="small"
+                onClick={() => {
+                  setEditingLoan(null);
+                  setShowForm(true);
+                }}
+              >
+                Add Loan
+            </Button>
+            ) : null
+          }
+        />
+        <div className="max-w-md mx-auto p-4 pt-[72px] pb-28">
+          {/* Loan Summary Cards */}
+          {hasLoans && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+            >
+              <LoanSummaryCards summary={summary} />
+            </motion.div>
+          )}
+
+          {/* Date Filter Header */}
+          <div className="rounded-xl border border-border-subtle bg-surface-app p-4">
+            <DateFilterHeader
+              monthName={monthName}
+              year={displayYear}
+              onPreviousMonth={handlePreviousMonth}
+              onNextMonth={handleNextMonth}
+              subtitle="Loan Installments"
+              isMainTitle={false}
+              isLoading={isLoading}
+            />
+
+            {/* Loan List or Empty State */}
+            {hasLoans ? (
+              <div className="space-y-3 mt-4">
+                {filteredLoans.length > 0 ? (
+                  filteredLoans.map((loan) => (
+                    <LoanCard
+                      key={loan._id}
+                      loan={loan}
+                      onPayInstallment={handlePayInstallment}
+                      onViewDetails={handleViewDetails}
+                      onDelete={handleDeleteLoan}
+                    />
+                  ))
+                ) : (
+                  <div className="text-center py-8 text-ink-secondary">
+                    <p className="text-sm">No installments due this month</p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              // Empty state - show CTA to add first loan directly opening the form
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.98 }}
+                onClick={() => {
+                  setEditingLoan(null);
+                  setShowForm(true);
+                }}
+                className="w-full mt-4 flex items-center justify-between p-4 rounded-xl border border-border-subtle bg-surface-raised shadow-card transition-colors active:bg-surface-hover"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center w-10 h-10 rounded-full bg-accent/10 text-accent">
+                    <Plus size={20} />
+                  </div>
+                  <div className="text-left">
+                    <p className="text-sm font-semibold text-ink-primary">
+                      Add your first loan
+                    </p>
+                    <p className="text-xs text-ink-secondary mt-0.5">
+                      Track installments easily
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight size={20} className="text-ink-tertiary" />
+              </motion.button>
+            )}
+          </div>
+
+          <BottomNav />
+
+          {/* Loan Form Bottom Sheet */}
+          <LoanForm
+            open={showForm}
+            onClose={() => {
+              setShowForm(false);
+              setEditingLoan(null);
+            }}
+            onSubmit={handleFormSubmit}
+            editingLoan={editingLoan}
+          />
+
+          {/* Loan Details Sheet */}
+          <LoanDetailsSheet
+            open={showDetails}
+            onClose={() => setShowDetails(false)}
+            loan={detailsLoan}
+            onEdit={handleEditLoan}
+          />
+
+          {/* Pay Installment Sheet */}
+          <PayInstallmentSheet
+            open={showPaySheet}
+            onClose={() => setShowPaySheet(false)}
+            loan={selectedLoan}
+            onPaid={handlePayComplete}
+          />
+        </div>
+      </div>
+    </>
+  );
+}

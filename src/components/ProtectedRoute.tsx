@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { navigateToStartupShell } from "@/lib/pwa/coreRoutes";
 import { useAuth } from "@/contexts/AuthContext";
 
 interface ProtectedRouteProps {
@@ -10,15 +10,14 @@ interface ProtectedRouteProps {
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const { user, loading, token } = useAuth();
-  const router = useRouter();
 
   const isAuthenticated = Boolean(user || token);
 
   useEffect(() => {
     if (loading) return;
     if (isAuthenticated) return;
-    router.replace("/login");
-  }, [isAuthenticated, loading, router]);
+    navigateToStartupShell("/login");
+  }, [isAuthenticated, loading]);
 
   // A restored local token is enough to open the local-first app. Do not put
   // the shell behind a second loader while server validation runs in the

@@ -49,6 +49,7 @@ const APP_SHELL_DOCUMENTS = [
   "/login",
   "/register",
   "/dashboard",
+  "/ask-ai",
   "/settings",
   "/expenses",
   "/expenses/edit",
@@ -123,7 +124,8 @@ const withPWA = require("next-pwa")({
     // redirector) sent offline users into a white-screen loop.
     document: "/offline",
   },
-  cacheOnFrontEndNav: true,
+  // The documents are already precached. Avoid refetching on history changes.
+  cacheOnFrontEndNav: false,
   reloadOnOnline: false,
   runtimeCaching: [
     {
@@ -224,6 +226,7 @@ const withPWA = require("next-pwa")({
         const pathname = new URL(url).pathname;
         const appPages = [
           "/dashboard",
+          "/ask-ai",
           "/add",
           "/cards",
           "/settings",
@@ -368,9 +371,9 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
+  outputFileTracingRoot: __dirname,
   experimental: {
     optimizePackageImports: ["lucide-react", "framer-motion"],
-    outputFileTracingRoot: __dirname,
   },
   images: {
     formats: ["image/webp", "image/avif"],

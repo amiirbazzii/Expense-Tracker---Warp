@@ -17,6 +17,7 @@ const REHYDRATE_INTERVAL_MS = 5 * 60 * 1000;
 
 export function OfflineFirstWrapper({ children }: OfflineFirstWrapperProps) {
   const { user, token } = useAuth();
+  const userId = user?._id;
   const engineRunning = useRef(false);
 
   useEffect(() => {
@@ -26,7 +27,7 @@ export function OfflineFirstWrapper({ children }: OfflineFirstWrapperProps) {
       return;
     }
 
-    if (!token || !user) {
+    if (!token || !userId) {
       if (engineRunning.current) {
         // The session ended — stop syncing but keep IndexedDB and the queue.
         // This branch also runs when the server rejects the token (a login on
@@ -47,7 +48,7 @@ export function OfflineFirstWrapper({ children }: OfflineFirstWrapperProps) {
     // this device, initialization wipes the previous account's rows and its
     // pending queue. Starting the engine before that finished let the drain
     // deliver the previous account's queued mutations under the new token.
-    const ready = localDataStore.init(user._id).then(() => {
+    const ready = localDataStore.init(userId).then(() => {
       if (cancelled) return;
       syncEngine.start(convexUrl, token);
       engineRunning.current = true;
@@ -82,10 +83,10 @@ export function OfflineFirstWrapper({ children }: OfflineFirstWrapperProps) {
       document.removeEventListener('visibilitychange', onVisible);
       clearInterval(interval);
     };
-  }, [token, user]);
+  }, [token, userId]);
 
   return (
-    <OfflineFirstProvider userId={user?._id}>
+    <OfflineFirstProvider userId={userId}>
       {children}
     </OfflineFirstProvider>
   );

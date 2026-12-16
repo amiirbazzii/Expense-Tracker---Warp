@@ -170,7 +170,12 @@ export default function RootLayout({
                       <div id="modal-root"></div>
                       <InstallPrompt />
                       <PwaRegistration />
-                      <LazyToaster position="top-center" />
+                      {/* Keep the fixed header's back and action buttons tappable. */}
+                      <LazyToaster
+                        position="top-center"
+                        offset={{ top: 80 }}
+                        mobileOffset={{ top: 80 }}
+                      />
                     </LanguageWrapper>
                   </ThemeProvider>
                 </SettingsProvider>

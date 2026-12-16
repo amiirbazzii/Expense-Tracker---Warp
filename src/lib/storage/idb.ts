@@ -30,14 +30,18 @@ export const queueStore = localforage.createInstance({
   description: "FIFO queue of pending Convex mutations for offline-first sync",
 });
 
-/** Resolves once both stores exist. Never rejects. */
-export const idbReady: Promise<void> = dataStore
-  .ready()
-  .then(() => queueStore.ready())
-  .then(() => undefined)
-  .catch((err) => {
+async function openStores(): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    await dataStore.ready();
+    await queueStore.ready();
+  } catch (err) {
     console.warn("[IDB] Store initialization failed:", err);
-  });
+  }
+}
+
+/** Resolves once both stores exist. Never rejects. */
+export const idbReady = openStores();
 
 /**
  * Wipe every store without deleting the database.

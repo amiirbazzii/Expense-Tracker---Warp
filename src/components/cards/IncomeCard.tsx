@@ -2,20 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { useRouter } from "next/navigation";
-import { Id } from "../../../convex/_generated/dataModel";
+import { navigate } from "@/lib/appNavigation";
+import type { IncomeDoc } from "@/lib/store";
 import { CreditCard, Calendar, Trash2, Edit } from "lucide-react";
-import { Doc } from "../../../convex/_generated/dataModel";
-import { useAuth } from "@/contexts/AuthContext";
 import { useSettings } from "@/contexts/SettingsContext";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { DropdownMenu } from "@/components/DropdownMenu";
 import { TransactionBalanceMenuRow } from "@/components/cards/TransactionBalanceMenuRow";
 
 interface IncomeCardProps {
-  income: Doc<"income"> & { balanceAfterTransaction?: number };
+  income: IncomeDoc;
   cardName: string;
-  onDelete: (incomeId: Id<"income">) => void;
+  onDelete: (incomeId: string) => void;
   status?: "pending" | "failed";
   onRetry?: (itemId: string) => void;
   onEdit?: (id: string) => void;
@@ -31,9 +29,7 @@ export function IncomeCard({
   onEdit,
   hideTags,
 }: IncomeCardProps) {
-  const { token } = useAuth();
   const { settings } = useSettings();
-  const router = useRouter();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const hasNotes =
@@ -53,7 +49,7 @@ export function IncomeCard({
     if (onEdit) {
       onEdit(income._id);
     } else {
-      router.push(`/income/edit?id=${income._id}`);
+      navigate(`/income/edit?id=${income._id}`);
     }
   };
 
@@ -130,8 +126,8 @@ export function IncomeCard({
               <div className="mt-2 -mx-4 h-px bg-border-subtle" />
               {/* Tags */}
               <div className="mt-3 flex flex-wrap gap-2">
-                {Array.isArray((income as any).category)
-                  ? (income as any).category.map((cat: string) => (
+                {Array.isArray(income.category)
+                  ? income.category.map((cat: string) => (
                     <span
                       key={cat}
                       className="px-3 py-1 text-[12px] leading-5 font-medium rounded-lg bg-surface-sunken text-ink-secondary"
@@ -141,7 +137,7 @@ export function IncomeCard({
                   ))
                   : income.category && (
                     <span className="px-3 py-1 text-[12px] leading-5 font-medium rounded-lg bg-surface-sunken text-ink-secondary">
-                      {income.category as unknown as string}
+                      {income.category}
                     </span>
                   )}
               </div>

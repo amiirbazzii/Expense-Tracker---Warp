@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { CreditCard, ChevronRight } from "lucide-react";
 import { useSettings } from "@/contexts/SettingsContext";
 import { formatCurrency } from "@/lib/formatters";
-import { useRouter } from "next/navigation";
+import { navigate } from "@/lib/appNavigation";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { useLocalData } from "@/hooks/useLocalData";
@@ -15,9 +14,7 @@ interface TotalBalanceCardProps {
 
 export function TotalBalanceCard({ className }: TotalBalanceCardProps) {
   const { settings } = useSettings();
-  const router = useRouter();
   const { cards: cardBalances, isLoading } = useLocalData();
-  const [isNavigating, setIsNavigating] = useState(false);
 
   const activeCards = cardBalances?.filter((card) => !card.isArchived);
   const totalBalance = isLoading ? undefined : activeCards?.reduce((sum, card) => sum + card.balance, 0);
@@ -49,33 +46,12 @@ export function TotalBalanceCard({ className }: TotalBalanceCardProps) {
     </div>
   );
 
-  if (isNavigating || totalBalance === undefined || cardsCount === undefined) {
-    return (
-      <Button 
-        className={`w-full ${className || ''}`}
-        onClick={() => {
-          if (!isNavigating) {
-            setIsNavigating(true);
-            router.push('/cards');
-          }
-        }}
-        loading
-        disabled
-      >
-        {content}
-      </Button>
-    );
-  }
-
   return (
-    <Button 
+    <Button
       className={`w-full ${className || ''}`}
-      onClick={() => {
-        if (!isNavigating) {
-          setIsNavigating(true);
-          router.push('/cards');
-        }
-      }}
+      onClick={() => navigate("/cards")}
+      loading={isLoading}
+      disabled={isLoading}
     >
       {content}
     </Button>

@@ -2,34 +2,24 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { useRouter } from "next/navigation";
+import { navigate } from "@/lib/appNavigation";
 import {
   CreditCard,
   Calendar,
   Trash2,
   Edit,
   RefreshCw,
-  AlertCircle,
 } from "lucide-react";
-import { Doc, Id } from "../../../convex/_generated/dataModel";
+import type { ExpenseDoc } from "@/lib/store";
 import { useSettings } from "@/contexts/SettingsContext";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { DropdownMenu } from "@/components/DropdownMenu";
 import { TransactionBalanceMenuRow } from "@/components/cards/TransactionBalanceMenuRow";
 
-type ExpenseItem = (
-  | Doc<"expenses">
-  | Omit<Doc<"expenses">, "_id" | "userId">
-) & {
-  status?: "pending" | "failed";
-  balanceAfterTransaction?: number;
-  _id: string | Id<"expenses">;
-};
-
 interface ExpenseCardProps {
-  expense: ExpenseItem;
+  expense: ExpenseDoc;
   cardName: string;
-  onDelete: (id: Id<"expenses">) => void;
+  onDelete: (id: string) => void;
   onRetry?: (id: string) => void;
   onEdit?: (id: string) => void;
   status?: "pending" | "failed";
@@ -46,21 +36,20 @@ export function ExpenseCard({
   hideTags,
 }: ExpenseCardProps) {
   const { settings } = useSettings();
-  const router = useRouter();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const handleDelete = (e: React.MouseEvent) => {
     e.stopPropagation();
-    onDelete(expense._id as Id<"expenses">);
+    onDelete(expense._id);
   };
 
   const handleEdit = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (onEdit) {
-      onEdit(expense._id as string);
+      onEdit(expense._id);
     } else {
-      router.push(`/expenses/edit?id=${expense._id}`);
+      navigate(`/expenses/edit?id=${expense._id}`);
     }
   };
 
@@ -87,16 +76,10 @@ export function ExpenseCard({
     };
   }, []);
 
-  const isOffline = !!status;
   const hasTransactionBalance = expense.balanceAfterTransaction !== undefined;
   const transactionActionPadding = hasTransactionBalance
     ? "px-4"
     : "pl-4 pr-7";
-
-  const forText =
-    expense.for && expense.for.length > 0
-      ? ` for ${expense.for.join(", ")}`
-      : "";
 
   return (
     <motion.div

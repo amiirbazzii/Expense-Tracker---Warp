@@ -30,6 +30,7 @@ const ROOT_PAGES_CACHE = `root-pages-${SW_CACHE_VERSION}`;
 const APP_ROUTES = [
   "/add",
   "/dashboard",
+  "/ask-ai",
   "/settings",
   "/expenses",
   "/expenses/edit",

@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import { navigate } from "@/lib/appNavigation";
 import { motion } from "framer-motion";
 import { useSettings } from "@/contexts/SettingsContext";
 import { formatCurrency } from "@/lib/formatters";
@@ -19,24 +18,14 @@ export function DashboardLoanSection({
   isLoading,
   date,
 }: DashboardLoanSectionProps) {
-  const router = useRouter();
   const { settings } = useSettings();
-  const [isNavigating, setIsNavigating] = useState(false);
-
-  const handlePress = () => {
-    if (!isNavigating) {
-      setIsNavigating(true);
-      router.push("/loans");
-    }
-  };
-
   const hasLoans = loans && loans.length > 0;
 
   return (
     <motion.button
       type="button"
       whileTap={{ scale: 0.98 }}
-      onClick={handlePress}
+      onClick={() => navigate("/loans")}
       aria-busy={isLoading}
       className="w-full flex items-center justify-center transition-colors hover:bg-surface-hover active:bg-surface-active border-t border-border-subtle"
     >

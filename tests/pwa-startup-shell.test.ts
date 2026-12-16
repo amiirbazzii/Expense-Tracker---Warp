@@ -71,6 +71,13 @@ describe("offline startup shell", () => {
 
     expect(getByText("App shell")).toBeInTheDocument();
     expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("uses the cached login document when the session ends", () => {
+    mockUseAuth.mockReturnValue({ user: null, token: null, loading: false });
+    render(createElement(ProtectedRoute, null, createElement("p", null, "App shell")));
+    expect(mockNavigate).toHaveBeenCalledWith("/login");
   });
 
   const SW_SOURCE =
@@ -130,6 +137,7 @@ describe("offline startup shell", () => {
 
     expect(global.fetch).toHaveBeenCalledWith("/add", { credentials: "same-origin" });
     expect(global.fetch).toHaveBeenCalledWith("/dashboard", { credentials: "same-origin" });
+    expect(put).toHaveBeenCalledWith("/ask-ai", expect.any(Response));
     expect(put).toHaveBeenCalledWith("/add", expect.any(Response));
     expect(put).toHaveBeenCalledWith("/login", expect.any(Response));
 
