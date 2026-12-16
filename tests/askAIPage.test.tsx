@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ANSWER_TIMEOUT_MS } from "@/features/ask-ai/request";
+import { dataStore } from "@/lib/storage/idb";
 import Page from "@/app/ask-ai/Screen";
 
 jest.mock("@/app/ask-ai/chat.module.css", () => ({}));
@@ -157,6 +158,77 @@ function sendQuestion(question: string) {
   fireEvent.click(send);
   return { input, send };
 }
+
+test.each(["tap", "Enter"])("keeps the composer focused and scrolls on %s and the reply", async (method) => {
+  let respond!: () => void;
+  mockFetch.mockImplementationOnce(() => new Promise((resolve) => {
+    respond = () => resolve({
+      ok: true,
+      json: async () => ({ status: "success", value: "{}" }),
+    });
+  }));
+  render(<Page />);
+  const input = screen.getByRole("textbox");
+  const send = screen.getByRole("button", { name: "Send" });
+  const list = screen.getByRole("log").parentElement!;
+  let height = 900;
+  Object.defineProperty(list, "scrollHeight", { get: () => height });
+  input.focus();
+  fireEvent.change(input, { target: { value: "چقدر هدیه خریدم؟" } });
+  if (method === "tap") {
+    expect(fireEvent.pointerDown(send, { pointerType: "touch" })).toBe(false);
+    fireEvent.click(send);
+  } else {
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false);
+  }
+  expect(input).toHaveFocus();
+  expect(input).not.toHaveAttribute("readonly");
+  expect(list.scrollTop).toBe(900);
+  fireEvent.change(input, { target: { value: "پیام بعدی" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  expect(send).toBeDisabled();
+  list.scrollTop = 0;
+  height = 1300;
+  await act(async () => respond());
+  expect(screen.getByText(/چه بازه‌ای/)).toBeInTheDocument();
+  expect(list.scrollTop).toBe(1300);
+  expect(input).toHaveFocus();
+  expect(input).toHaveValue("پیام بعدی");
+  expect(send).toBeEnabled();
+});
+
+test("a failed request leaves the new draft intact and the original question visible", async () => {
+  let fail!: () => void;
+  mockFetch.mockImplementationOnce(() => new Promise((_, reject) => {
+    fail = () => reject(new TypeError("Failed to fetch"));
+  }));
+  const { input } = sendQuestion("How much did I spend?");
+  fireEvent.change(input, { target: { value: "Next question" } });
+  await act(async () => fail());
+  expect(screen.getByRole("alert")).toHaveTextContent(/internet/);
+  expect(screen.getByText("How much did I spend?")).toBeInTheDocument();
+  expect(input).toHaveValue("Next question");
+});
+
+test("a slow local history write doesn't block a follow-up after the answer appears", async () => {
+  let finish!: () => void;
+  const write = jest.spyOn(dataStore, "setItem").mockImplementationOnce(
+    () => new Promise<void>((resolve) => { finish = resolve; }),
+  );
+  try {
+    const { input, send } = sendQuestion("How much did I spend?");
+    expect(await screen.findByText(/Which period/)).toBeInTheDocument();
+    expect(write).toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "This month" } });
+    expect(send).toBeEnabled();
+  } finally {
+    finish?.();
+    write.mockRestore();
+  }
+});
 
 test("offline questions stay in the composer without queuing a request", async () => {
   mockConnectivity.isOnline = false;

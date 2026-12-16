@@ -1,7 +1,7 @@
 "use client";
 import { MAX_INPUT } from "../../../convex/aiLimits";
 import styles from "./chat.module.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpRight, BotMessageSquare, History, Plus } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
@@ -48,6 +48,8 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState<Chat["turns"][number]>();
   const [error, setError] = useState("");
+  const [failedQuestion, setFailedQuestion] = useState("");
+  const composer = useRef<HTMLInputElement>(null);
   const chatView = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -97,25 +99,28 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
       mounted = false;
     };
   }, [key, recent]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [active, sending, error]);
   function select(chat?: Chat) {
     request.current = null;
     setActive(chat);
     setDraft("");
+    setFailedQuestion("");
     setOpen(false);
     setError("");
   }
   async function send() {
     const question = draft.trim();
     if (!question || sending || loadingSettings || data.isLoading) return;
+    composer.current?.focus({ preventScroll: true });
     const fa = /[\u0600-\u06ff]/.test(question) || settings?.language === "fa";
     const controller = new AbortController();
     request.current = controller;
     const sent = Date.now();
     setSending({ question, sent, received: 0, pending: false, answer: "" });
     setDraft("");
+    setFailedQuestion("");
     setError("");
     const turns = active?.turns ?? [];
     const chatId = active?.chatId ?? crypto.randomUUID();
@@ -138,20 +143,19 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
       setActive(chat);
       const next = [chat, ...history.filter((c) => c.chatId !== chat.chatId)];
       setHistory(next);
-      try {
-        await idbReady;
-        await dataStore.setItem(key, next);
-      } catch {
-        setError("Could not save on this device.");
-      }
-      // A stalled history sync must never lock the composer or new chat.
+      // Neither local persistence nor server sync should delay the next send.
+      void idbReady.then(() => dataStore.setItem(key, next)).catch(() => {
+        if (request.current === controller) setError("Could not save on this device.");
+      });
       void save({ token, chatId: chat.chatId, turns: chat.turns }).catch(() => {
         if (request.current === controller) {
           setError(fa ? "گفت‌وگو با سرور همگام نشد." : "Could not sync this chat.");
         }
       });
     } catch (e) {
-      setDraft(draft);
+      // Keep a new draft intact if the previous request failed while typing.
+      if (composer.current?.value.trim()) setFailedQuestion(question);
+      else setDraft(draft);
       if (e instanceof ConnectionError) {
         setError(fa
           ? "اتصال اینترنت ضعیف یا قطع شده و هوش مصنوعی نتوانست به پیامت پاسخ بدهد. اتصال را بررسی کن و پیام را دوباره بفرست."
@@ -292,6 +296,7 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
               </div>
             </div>
           ))}
+          {failedQuestion && <p dir="auto">{failedQuestion}</p>}
           {error && (
             <p role="alert" dir="auto" className="text-danger-text">
               {error}
@@ -308,9 +313,15 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
       >
         <div className="flex items-center max-w-md mx-auto pl-6 pr-3 py-1">
           <input
+            ref={composer}
             dir="auto"
             aria-label="Message"
-            readOnly={!!sending}
+            enterKeyHint="send"
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
+              e.preventDefault();
+              void send();
+            }}
             value={draft}
             maxLength={MAX_INPUT}
             onChange={(e) => setDraft(e.target.value.slice(0, MAX_INPUT))}
@@ -327,6 +338,11 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
           )}
           <button
             aria-label="Send"
+            type="submit"
+            onPointerDown={(e) => {
+              // Keep the keyboard attached to the input through the tap.
+              if (document.activeElement === composer.current) e.preventDefault();
+            }}
             disabled={!ready}
             className={`size-11 grid place-items-center disabled:text-ink-disabled ${styles.send}`}
           >
