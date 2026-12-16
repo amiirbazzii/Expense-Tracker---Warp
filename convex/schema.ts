@@ -2,6 +2,29 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export default defineSchema({
+  aiUsage: defineTable({
+    userId: v.id("users"),
+    questions: v.array(v.object({
+      id: v.string(),
+      at: v.number(),
+      timeChecks: v.number(),
+      complete: v.boolean(),
+    })),
+  }).index("by_user", ["userId"]),
+
+  aiChats: defineTable({
+    userId: v.id("users"),
+    chatId: v.string(),
+    updatedAt: v.number(),
+    turns: v.array(v.object({
+      question: v.string(),
+      answer: v.string(),
+      sent: v.number(),
+      received: v.number(),
+      pending: v.boolean(),
+    })),
+  }).index("by_user_updated", ["userId", "updatedAt"]),
+
   users: defineTable({
     username: v.string(),
     hashedPassword: v.string(),

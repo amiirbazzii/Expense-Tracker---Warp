@@ -6,7 +6,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useSettings } from "@/contexts/SettingsContext";
 import { BottomNav } from "@/components/BottomNav";
 import AppHeader from "@/components/AppHeader";
-import { ChevronDown } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, BotMessageSquare } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { DateFilterHeader } from "@/components/DateFilterHeader";
@@ -140,7 +141,11 @@ export default function DashboardPage() {
   return (
     <>
       <div className="min-h-screen bg-surface-page">
-        <AppHeader />
+        <AppHeader right={
+          <Link href="/ask-ai" className="flex items-center gap-2 min-h-11 px-2 text-sm font-semibold text-ink-primary">
+            <BotMessageSquare size={18} /> Ask AI
+          </Link>
+        } />
 
         <div className="max-w-md mx-auto p-4 pt-[92px] pb-20">
           <TotalBalanceCard className="mb-6 rounded-2xl" />

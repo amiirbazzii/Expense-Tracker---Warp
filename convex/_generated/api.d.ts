@@ -8,6 +8,8 @@
  * @module
  */
 
+import type * as aiLimits from "../aiLimits.js";
+import type * as askAI from "../askAI.js";
 import type * as auth from "../auth.js";
 import type * as cardsAndIncome from "../cardsAndIncome.js";
 import type * as expenses from "../expenses.js";
@@ -23,6 +25,8 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  aiLimits: typeof aiLimits;
+  askAI: typeof askAI;
   auth: typeof auth;
   cardsAndIncome: typeof cardsAndIncome;
   expenses: typeof expenses;
