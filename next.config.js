@@ -313,29 +313,11 @@ const withPWA = require("next-pwa")({
       },
     },
     {
-      urlPattern: ({ url }) => {
-        const pathname = new URL(url).pathname;
-        return pathname.includes("/_vercel/");
-      },
-      handler: "NetworkOnly",
-      options: {
-        plugins: [
-          {
-            handlerDidError: async () => {
-              console.log("Vercel analytics unavailable offline");
-              return new Response("", { status: 200 });
-            },
-          },
-        ],
-      },
-    },
-    {
       urlPattern: ({ request, url }) => {
         const pathname = new URL(url).pathname;
         const noCache = [
           "/api/",
           "/_next/webpack-hmr",
-          "/_vercel/",
           "/_next/static/",
           "/_convex/",
         ];

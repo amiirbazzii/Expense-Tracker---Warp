@@ -205,17 +205,16 @@ public/              # Static assets and PWA files
 
 ## 🚀 Deployment
 
-### Vercel (Recommended)
-1. Push code to GitHub
-2. Connect repository to Vercel
-3. Add environment variables:
-   - `NEXT_PUBLIC_CONVEX_URL` (from `.env.local`)
-4. Deploy automatically
+### Cloudflare Workers
 
-### Manual Deployment
-1. Build the app: `npm run build`
-2. Deploy the `out` folder to any static hosting
-3. Ensure environment variables are set
+Production runs on the `spendly` Worker. Cloudflare Workers Builds is
+connected to this GitHub repository.
+
+1. Make sure `NEXT_PUBLIC_CONVEX_URL` is set in the Cloudflare build environment.
+2. Run `npm test -- --runInBand` and `npm run build` locally before pushing.
+3. Push to `main` and check **Workers Builds: spendly** on that GitHub commit.
+4. Verify the active deployment in Cloudflare, then check the app version in
+   Settings on the production site. Installed apps may need to select **Update**.
 
 ## 📈 Success Criteria
 
@@ -226,7 +225,7 @@ public/              # Static assets and PWA files
 | Dashboard | ✅ | Charts reflect monthly data correctly |
 | Offline Usage | ✅ | App usable and consistent without internet |
 | PWA | ✅ | Installable on Android/iOS via browser |
-| Deployment | ✅ | Accessible via Vercel URL |
+| Deployment | ✅ | Hosted on Cloudflare Workers |
 
 ## 🐛 Known Issues & Limitations
 

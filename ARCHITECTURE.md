@@ -36,10 +36,9 @@ Key product traits visible in the code:
   management, card-to-card transfers, and installment loans with automatic
   payment tracking.
 
-Target platform: mobile browsers and installed PWA (iOS/Android/desktop),
-served as a Next.js "standalone" build (see `output: "standalone"` in
-`next.config.js`, suited to containerized hosting) with static assets on a
-CDN-fronted edge (Cloudflare-aware comments in `next.config.js`).
+Spendly targets mobile browsers and installed PWAs on iOS, Android and
+desktop. The `spendly` Cloudflare Worker serves the app. Next.js builds
+standalone output as configured in `next.config.js`.
 
 ---
 
@@ -64,7 +63,7 @@ CDN-fronted edge (Cloudflare-aware comments in `next.config.js`).
 | Icons | **lucide-react** | |
 | Testing | **Jest 30** + **@testing-library/react** + **fake-indexeddb** | `jest.config.js`, `tests/` |
 | Lint | **ESLint 10** (`eslint-config-next`) | `eslint.config.mjs` |
-| Hosting | Standalone Next.js output, Cloudflare-aware config (comments reference Cloudflare Workers deploy quirks) | `next.config.js` |
+| Hosting | Cloudflare Workers (`spendly`) with standalone Next.js output | `next.config.js` |
 | Package manager | npm (`package-lock.json` present) | |
 
 ---
