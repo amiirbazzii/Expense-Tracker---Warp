@@ -12,7 +12,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useSettings } from "@/contexts/SettingsContext";
 import { useLocalData } from "@/hooks/useLocalData";
 import { dataStore, idbReady } from "@/lib/storage/idb";
-import type { Chat } from "@/features/ask-ai/answer";
+import { pendingTurns, type Chat } from "@/features/ask-ai/answer";
 import { ConnectionError, requestAnswer } from "@/features/ask-ai/request";
 
 export default function Page() {
@@ -95,8 +95,7 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
     setError("");
     const turns = active?.turns ?? [];
     const chatId = active?.chatId ?? crypto.randomUUID();
-    const last = turns.at(-1);
-    const questionId = chatId + ":" + (last?.pending ? last.sent : sent);
+    const questionId = chatId + ":" + (pendingTurns(turns)[0]?.sent ?? sent);
     try {
       const result = await requestAnswer(
         controller,
@@ -164,6 +163,8 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
     sending && turns.at(-1)?.sent !== sending.sent
       ? [...turns, sending]
       : turns;
+  const clarifying = active?.turns.at(-1)?.pending;
+  const persian = settings?.language === "fa" || /[\u0600-\u06ff]/.test(active?.turns.at(-1)?.question ?? "");
   const ready =
     !!draft.trim() && !sending && !loadingSettings && !data.isLoading;
   return (
@@ -211,18 +212,26 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
             <div className="pt-[22vh] text-center space-y-3">
               <BotMessageSquare className="mx-auto" size={28} />
               <h2 className="font-bold text-lg">Ask AI</h2>
-              <button
-                className="border border-border-subtle rounded-lg bg-surface-raised px-4 py-3"
-                onClick={(e) => setDraft(e.currentTarget.innerText)}
-              >
-                {settings?.language === "fa"
-                  ? "این ماه چقدر خرج کردم؟"
-                  : "How much did I spend this month?"}
-              </button>
+              {(persian ? [
+                "این ماه نسبت به ماه قبل چقدر بیشتر خرج کردم؟",
+                "اگه این ماه هزینه رستورانم رو نصف کنم چقدر پس‌انداز می‌کنم؟",
+              ] : [
+                "How did my spending change this month vs last month?",
+                "What if I halved my restaurant spending this month?",
+              ]).map(example => (
+                <button
+                  key={example}
+                  dir="auto"
+                  className="block mx-auto border border-border-subtle rounded-lg bg-surface-raised px-4 py-3"
+                  onClick={() => setDraft(example)}
+                >
+                  {example}
+                </button>
+              ))}
               <p className="text-xs text-ink-secondary">
-                10 questions per hour · 500 characters each. OpenRouter receives
-                your question and up to 5 previous messages. Calculated totals
-                stay private.
+                {persian
+                  ? "هر ساعت ۱۰ سؤال، هر سؤال حداکثر ۵۰۰ حرف. برای تحلیل، متن سؤال و حداکثر ۵ پیام قبلی به OpenRouter فرستاده می‌شه. نتیجهٔ محاسبات برای مدل ارسال نمی‌شه."
+                  : "10 questions per hour · 500 characters each. OpenRouter receives your question and up to 5 previous messages. Calculated totals stay private."}
               </p>
             </div>
           )}
@@ -235,7 +244,7 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
               <div className="border-l border-dashed border-border-default pl-4 max-w-[85%] space-y-2">
                 <div className="flex gap-1.5 items-center text-xs font-bold">
                   <BotMessageSquare size={16} />
-                  AI Answer
+                  {t.pending ? (/[\u0600-\u06ff]/.test(t.answer) ? "یه سؤال کوتاه" : "Quick question") : "AI Answer"}
                 </div>
                 {t.received ? (
                   <>
@@ -280,7 +289,7 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
             value={draft}
             maxLength={MAX_INPUT}
             onChange={(e) => setDraft(e.target.value.slice(0, MAX_INPUT))}
-            placeholder="Type a message . . ."
+            placeholder={clarifying ? (persian ? "جوابت رو اینجا بنویس…" : "Reply to clarify…") : (persian ? "سؤالت رو بنویس…" : "Type a message . . .")}
             className="flex-1 min-w-0 bg-transparent text-sm font-semibold placeholder:font-normal placeholder:text-ink-disabled outline-none py-3"
           />
           {draft.length >= MAX_INPUT - 50 && (

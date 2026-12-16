@@ -20,3 +20,15 @@ test("rolling hour counts per question including a time clarification", () => {
     reserveQuestion(next, now + 3600000, "another", "filters").retryAt,
   ).toBe(now + 3600001);
 });
+
+test("only bounded server-confirmed clarification steps share a slot", () => {
+  const now = 10000000;
+  let usage = reserveQuestion([], now, "chat", "filters").active!;
+  for (let i = 0; i < 2; i++) {
+    usage = reserveQuestion(usage, now, "chat", "clarification").active!;
+    usage = reserveQuestion(usage, now, "chat", "filters").active!;
+    expect(usage).toHaveLength(1);
+  }
+  usage = reserveQuestion(usage, now, "chat", "clarification").active!;
+  expect(reserveQuestion(usage, now, "chat", "filters").active).toHaveLength(2);
+});

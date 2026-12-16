@@ -164,3 +164,26 @@ test("network failure after receiving headers preserves the question", async () 
   expect(input).toHaveValue("How much this month?");
   expect(mockSave).not.toHaveBeenCalled();
 });
+
+test("a model clarification can be reopened and answered in the same conversation", async () => {
+  const question = "هزینه رفت‌وآمد این ماه چقدر بود؟";
+  const prompt = "منظورت از رفت‌وآمد کدوم دسته‌هاست؟";
+  const respond = (plan:unknown) => mockFetch.mockResolvedValueOnce({
+    ok:true, json:async()=>({status:"success",value:JSON.stringify(plan)}),
+  });
+  respond({kind:"clarify",question:prompt});
+  const {input} = sendQuestion(question);
+  expect(await screen.findByText(prompt)).toBeInTheDocument();
+  expect(input).toHaveAttribute("placeholder","جوابت رو اینجا بنویس…");
+  fireEvent.click(screen.getByRole("button",{name:"New chat"}));
+  fireEvent.click(screen.getByRole("button",{name:"Chat history"}));
+  fireEvent.click(await screen.findByText(question));
+  respond({kind:"expense",operation:"sum",terms:["مترو"],person:""});
+  fireEvent.change(input,{target:{value:"فقط مترو"}});
+  fireEvent.click(screen.getByRole("button",{name:"Send"}));
+  expect(await screen.findByText(/تراکنشی پیدا نشد/)).toBeInTheDocument();
+  const requests=mockFetch.mock.calls.map(call=>JSON.parse(call[1].body).args[0]);
+  expect(requests[1].questionId).toBe(requests[0].questionId);
+  expect(requests[1].history).toEqual([{role:"user",content:question},{role:"assistant",content:prompt}]);
+  expect(mockSave.mock.calls.at(-1)[0].turns.map((t:{pending:boolean})=>t.pending)).toEqual([true,false]);
+});
