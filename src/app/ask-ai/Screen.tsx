@@ -48,7 +48,31 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState<Chat["turns"][number]>();
   const [error, setError] = useState("");
+  const chatView = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const view = chatView.current;
+    const messages = list.current;
+    if (!viewport || !view || !messages) return;
+
+    // Mobile keyboards can shrink and pan the visible area without resizing 100dvh.
+    const fitChat = () => {
+      const atEnd =
+        messages.scrollHeight - messages.scrollTop - messages.clientHeight <= 2;
+      const zoomed = viewport.scale !== 1;
+      view.style.top = zoomed ? "" : `${viewport.offsetTop}px`;
+      view.style.height = zoomed ? "" : `${viewport.height}px`;
+      if (atEnd) messages.scrollTop = messages.scrollHeight;
+    };
+    fitChat();
+    viewport.addEventListener("resize", fitChat);
+    viewport.addEventListener("scroll", fitChat);
+    return () => {
+      viewport.removeEventListener("resize", fitChat);
+      viewport.removeEventListener("scroll", fitChat);
+    };
+  }, []);
   const key = "ask-ai:" + owner;
   useEffect(() => {
     let mounted = true;
@@ -169,7 +193,8 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
     !!draft.trim() && !sending && !loadingSettings && !data.isLoading;
   return (
     <main
-      className="flex flex-col h-dvh pt-[69px] bg-surface-app text-ink-primary"
+      ref={chatView}
+      className={`${styles.viewport} flex flex-col pt-[69px] bg-surface-app text-ink-primary`}
       dir="ltr"
     >
       <AppHeader
@@ -197,7 +222,7 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
       />
       <div
         ref={list}
-        className="flex-1 overflow-y-auto"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
         style={{
           backgroundImage:
             "radial-gradient(color-mix(in srgb,var(--ink-primary) 6%,transparent) 0.8px, transparent 1px)",
@@ -279,7 +304,7 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
           e.preventDefault();
           void send();
         }}
-        className="border-t border-border-subtle pb-[max(12px,env(safe-area-inset-bottom))]"
+        className="shrink-0 border-t border-border-subtle bg-surface-app pb-[max(12px,env(safe-area-inset-bottom))]"
       >
         <div className="flex items-center max-w-md mx-auto pl-6 pr-3 py-1">
           <input
@@ -290,7 +315,7 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
             maxLength={MAX_INPUT}
             onChange={(e) => setDraft(e.target.value.slice(0, MAX_INPUT))}
             placeholder={clarifying ? (persian ? "جوابت رو اینجا بنویس…" : "Reply to clarify…") : (persian ? "سؤالت رو بنویس…" : "Type a message . . .")}
-            className="flex-1 min-w-0 bg-transparent text-sm font-semibold placeholder:font-normal placeholder:text-ink-disabled outline-none py-3"
+            className="flex-1 min-w-0 bg-transparent text-base font-semibold placeholder:font-normal placeholder:text-ink-disabled outline-none py-3"
           />
           {draft.length >= MAX_INPUT - 50 && (
             <span

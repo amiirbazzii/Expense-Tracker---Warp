@@ -47,6 +47,46 @@ jest.mock("@/hooks/useLocalData", () => ({
   useLocalData: () => ({ expenses: [], income: [] }),
 }));
 
+test("chat follows keyboard resize and pan, preserves reading position and releases listeners", () => {
+  const original = Object.getOwnPropertyDescriptor(window, "visualViewport");
+  const viewport = Object.assign(new EventTarget(), {
+    height: 844, offsetTop: 0, scale: 1,
+  });
+  Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
+  try {
+    const view = render(<Page />);
+    const chat = screen.getByRole("main");
+    const messages = screen.getByRole("log").parentElement!;
+    Object.defineProperties(messages, {
+      clientHeight: { value: 500 },
+      scrollHeight: { value: 1200 },
+    });
+    expect(chat.style.height).toBe("844px");
+    messages.scrollTop = 700;
+    viewport.height = 464;
+    viewport.dispatchEvent(new Event("resize"));
+    expect(chat.style.height).toBe("464px");
+    expect(messages.scrollTop).toBe(1200);
+    messages.scrollTop = 80;
+    viewport.offsetTop = 52;
+    viewport.dispatchEvent(new Event("scroll"));
+    expect(chat.style.top).toBe("52px");
+    expect(messages.scrollTop).toBe(80);
+    viewport.scale = 2;
+    viewport.dispatchEvent(new Event("resize"));
+    expect(chat.style.height).toBe("");
+    expect(chat.style.top).toBe("");
+    view.unmount();
+    viewport.scale = 1;
+    viewport.dispatchEvent(new Event("scroll"));
+    viewport.dispatchEvent(new Event("resize"));
+    expect(chat.style.height).toBe("");
+  } finally {
+    if (original) Object.defineProperty(window, "visualViewport", original);
+    else Reflect.deleteProperty(window, "visualViewport");
+  }
+});
+
 test("new chat and remount start blank, history restores a pending question", async () => {
   let finish!: () => void;
   mockSave.mockReturnValueOnce(
