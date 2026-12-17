@@ -95,7 +95,8 @@ export default function LoginPage() {
             </Link>
           </p>
         </div>
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+        {/* Block native submission before React attaches the submit handler. */}
+        <form method="post" className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <div className="rounded-md shadow-sm -space-y-px">
             <div>
               <label htmlFor="username" className="sr-only">
@@ -110,7 +111,7 @@ export default function LoginPage() {
                 placeholder="Username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                disabled={isLoading}
+                disabled={!mounted || isLoading}
               />
             </div>
             <div>
@@ -126,7 +127,7 @@ export default function LoginPage() {
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                disabled={isLoading}
+                disabled={!mounted || isLoading}
               />
             </div>
           </div>
@@ -135,7 +136,7 @@ export default function LoginPage() {
             <Button
               type="submit"
               size="medium"
-              disabled={isLoading}
+              disabled={!mounted || isLoading}
               loading={isLoading}
               className="w-full"
             >

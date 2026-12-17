@@ -14,8 +14,13 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const { register, user } = useAuth();
   const router = useRouter();
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Set the moment registration starts, so the "already signed in" redirect
   // below cannot fire for the account we are in the middle of creating.
@@ -100,7 +105,8 @@ export default function RegisterPage() {
             </Link>
           </p>
         </div>
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+        {/* Block native submission before React attaches the submit handler. */}
+        <form method="post" className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <div className="rounded-md shadow-sm -space-y-px">
             <div>
               <label htmlFor="username" className="sr-only">
@@ -115,7 +121,7 @@ export default function RegisterPage() {
                 placeholder="Username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                disabled={isLoading}
+                disabled={!mounted || isLoading}
               />
             </div>
             <div>
@@ -131,7 +137,7 @@ export default function RegisterPage() {
                 placeholder="Password (at least 6 characters)"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                disabled={isLoading}
+                disabled={!mounted || isLoading}
               />
             </div>
             <div>
@@ -147,7 +153,7 @@ export default function RegisterPage() {
                 placeholder="Confirm Password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                disabled={isLoading}
+                disabled={!mounted || isLoading}
               />
             </div>
           </div>
@@ -156,7 +162,7 @@ export default function RegisterPage() {
             <Button
               type="submit"
               size="medium"
-              disabled={isLoading}
+              disabled={!mounted || isLoading}
               loading={isLoading}
               className="w-full"
             >
