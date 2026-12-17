@@ -38,6 +38,7 @@ const APP_ROUTES = [
   "/income/edit",
   "/cards",
   "/loans",
+  "/investments",
   "/onboarding",
 ];
 

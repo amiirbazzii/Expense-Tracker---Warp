@@ -9,6 +9,7 @@ jest.mock("../convex/_generated/api", () => ({
   api: {
     expenses: { createExpense: "expenses:createExpense", updateExpense: "expenses:updateExpense", deleteExpense: "expenses:deleteExpense", createCategory: "expenses:createCategory", createForValue: "f", archiveCategory: "a", deleteCategory: "d", getExpenses: "expenses:getExpenses", getCategories: "c", getForValues: "fv" },
     cardsAndIncome: { createIncome: "income:createIncome", updateIncome: "u", deleteIncome: "di", addCard: "cards:addCard", updateCard: "uc", deleteCard: "cards:deleteCard", transferFunds: "transferFunds", archiveIncomeCategory: "ai", deleteIncomeCategory: "dic", createIncomeCategory: "cic", getIncome: "i", getMyCards: "m", getIncomeCategories: "ic" },
+    investments: { record: "investments:record", list: "investments:list" },
     loans: { createLoan: "l", updateLoan: "ul", deleteLoan: "dl", payInstallment: "loans:payInstallment", getLoans: "gl" },
     userSettings: { update: "userSettings:update" },
   },

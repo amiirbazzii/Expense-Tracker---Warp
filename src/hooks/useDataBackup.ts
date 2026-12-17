@@ -15,6 +15,7 @@ export function useDataBackup() {
     categories: allCategories, 
     forValues: allForValues, 
     cards: allCards,
+    investments,
     isUsingOfflineData,
     hasOfflineBackup,
     offlineBackupDate
@@ -39,7 +40,8 @@ export function useDataBackup() {
           income: allIncome,
           categories: allCategories,
           forValues: allForValues,
-          cards: allCards
+          cards: allCards,
+          investments,
         }
       };
       
@@ -94,7 +96,8 @@ export function useDataBackup() {
           income: allIncome,
           categories: allCategories,
           forValues: allForValues,
-          cards: allCards
+          cards: allCards,
+          investments,
         }
       };
 
@@ -230,6 +233,21 @@ export function useDataBackup() {
       XLSX.utils.book_append_sheet(wb, forValuesSheet, 'For Values');
       XLSX.utils.book_append_sheet(wb, cardsSheet, 'Cards');
       
+      if (investments.length) {
+        const valuations = investments.map(({ recordedAt, category, currency, value }) => ({
+          Updated: new Date(recordedAt).toISOString(), Category: category,
+          Currency: currency === "IRR" ? "Toman" : currency, Value: value,
+        }));
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(valuations), 'Portfolio history');
+        const holdings = investments.flatMap(({ holdings }, i) =>
+          holdings.map(({ name, quantity, unit, value }) => ({
+            Updated: valuations[i].Updated, Category: valuations[i].Category,
+            Holding: name, Quantity: quantity, Unit: unit, Currency: valuations[i].Currency, Value: value,
+          }))
+        );
+        if (holdings.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(holdings), 'Holdings');
+      }
+
       // Generate Excel file
       XLSX.writeFile(wb, `expense-tracker-export-${new Date().toISOString().split('T')[0]}.xlsx`);
       

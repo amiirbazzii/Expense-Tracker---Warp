@@ -17,6 +17,7 @@ jest.mock("@/app/dashboard/Screen", () => function Screen() { return <h1>Dashboa
 jest.mock("@/app/settings/Screen", () => function Screen() { return <h1>Settings</h1>; });
 jest.mock("@/app/ask-ai/Screen", () => function Screen() { return <h1>Ask AI</h1>; });
 jest.mock("@/app/cards/Screen", () => function Screen() { return <h1>Cards</h1>; });
+jest.mock("@/app/investments/Screen", () => function Screen() { return <h1>Portfolio</h1>; });
 jest.mock("@/app/loans/Screen", () => function Screen() { return <h1>Loans</h1>; });
 jest.mock("@/app/expenses/edit/Screen", () => function Screen() { return <h1>Edit expense</h1>; });
 jest.mock("@/app/income/edit/Screen", () => function Screen() { return <h1>Edit income</h1>; });
@@ -34,6 +35,7 @@ test("tabs change the local screen without Next route requests or duplicate hist
   const length = history.length;
   for (const [tab, path, title] of [
     ["Report", "/dashboard", "Dashboard"],
+    ["Portfolio", "/investments", "Portfolio"],
     ["Setting", "/settings", "Settings"],
     ["Add", "/add", "Add transaction"],
   ]) {
@@ -46,7 +48,7 @@ test("tabs change the local screen without Next route requests or duplicate hist
     expect(link).toHaveAttribute("aria-current", "page");
     fireEvent.click(link);
   }
-  expect(history.length).toBe(length + 3);
+  expect(history.length).toBe(length + 4);
   expect(fetch).not.toHaveBeenCalled();
 });
 

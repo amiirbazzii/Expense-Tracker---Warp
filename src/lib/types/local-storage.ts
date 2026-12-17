@@ -1,3 +1,5 @@
+import type { Valuation } from "../../features/investments/model";
+
 /**
  * Local Storage Schema Types for Local-First Data Architecture
  * Defines interfaces for local storage with cloud sync capabilities
@@ -24,6 +26,7 @@ export type EntityType =
   | "forValues"
   | "incomeCategories"
   | "loans"
+  | "investments"
   | string;
 
 export type MutationAction = "CREATE" | "UPDATE" | "DELETE";
@@ -164,6 +167,7 @@ export interface LocalMetadata {
 
 // Complete local storage schema
 export interface LocalDataSchema {
+  investments: Record<string, LocalEntity & Valuation>;
   expenses: { [id: string]: LocalExpense };
   income: { [id: string]: LocalIncome };
   categories: { [id: string]: LocalCategory };

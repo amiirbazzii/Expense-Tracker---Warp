@@ -989,6 +989,7 @@ export class LocalStorageManager {
       cards,
       forValues,
       incomeCategories,
+      investments: await this.getEntities("investments"),
     });
 
     return this.simpleHash(dataString);
@@ -1245,6 +1246,7 @@ export class LocalStorageManager {
       deviceId: metadata?.deviceId || "unknown",
       userId: metadata?.userId || "unknown",
       data: {
+        investments: await this.getEntityCollection("investments"),
         expenses: expenses.reduce(
           (acc, exp) => ({ ...acc, [exp.id]: exp }),
           {},
@@ -1279,6 +1281,9 @@ export class LocalStorageManager {
       }
 
       // Import data
+      if (dataExport.data.investments) {
+        await this.setEntityCollection("investments", dataExport.data.investments);
+      }
       if (dataExport.data.expenses) {
         await this.setEntityCollection("expenses", dataExport.data.expenses);
       }

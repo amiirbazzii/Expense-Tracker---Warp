@@ -9,6 +9,8 @@
  * so UI components need no changes — they just read from a local source.
  */
 
+import { valuationError, type Valuation } from "../../features/investments/model";
+import type { LocalEntity } from "../types/local-storage";
 import { localStorageManager } from "../storage/LocalStorageManager";
 import { mutationQueue } from "../queue/MutationQueueManager";
 import { addTombstone } from "../sync/tombstones";
@@ -107,6 +109,8 @@ export interface LocalDataSnapshot {
   forValues: ForValueDoc[];
   cards: CardDoc[];
   loans: LoanDoc[];
+  investments: Valuation[];
+  investmentBackendMissing?: boolean;
 }
 
 const EMPTY_SNAPSHOT: LocalDataSnapshot = {
@@ -116,6 +120,7 @@ const EMPTY_SNAPSHOT: LocalDataSnapshot = {
   forValues: [],
   cards: [],
   loans: [],
+  investments: [],
 };
 
 // ── Store ───────────────────────────────────────────────────────────────
@@ -244,6 +249,7 @@ export class LocalDataStore {
       cards,
       incomeCategories,
       loans,
+      investments,
     ] = await Promise.all([
       this.storage.getExpenses(),
       this.storage.getIncome(),
@@ -252,6 +258,7 @@ export class LocalDataStore {
       this.storage.getCards(),
       this.storage.getIncomeCategories(),
       this.storage.getLoans(),
+      this.storage.getEntities<LocalEntity & Valuation>("investments"),
     ]);
 
     // Deduplicate: when a local_* record and a hydrated cloud record share
@@ -290,6 +297,13 @@ export class LocalDataStore {
       forValues: dedupedForValues.map(this.toForValueDoc),
       cards: this.computeCardBalances(dedupedCards, dedupedIncome, dedupedExpenses),
       loans: dedupedLoans.map(this.toLoanDoc),
+      investmentBackendMissing: this.snapshot.investmentBackendMissing,
+      investments: this.deduplicateEntities(investments)
+        .filter(row => row.syncStatus !== "failed")
+        .map(
+          ({ category, icon, assetKey, currency, value, recordedAt, holdings }) =>
+            ({ category, icon, assetKey, currency, value, recordedAt, holdings }),
+        ),
     };
 
     this.emit();
@@ -685,6 +699,28 @@ export class LocalDataStore {
 
     await this.refresh();
     return this.toForValueDoc(saved);
+  }
+
+  setInvestmentBackendMissing(missing: boolean) {
+    if (!!this.snapshot.investmentBackendMissing === missing) return;
+    this.snapshot = { ...this.snapshot, investmentBackendMissing: missing };
+    this.emit();
+  }
+
+  async recordInvestment(data: Omit<Valuation, "recordedAt">): Promise<void> {
+    if (!this.initialized || !this.userId) throw new Error("Authentication required");
+    if (this.snapshot.investmentBackendMissing) throw new Error("Portfolio sync is unavailable.");
+    const entry = { ...data, recordedAt: Date.now() };
+    const error = valuationError(entry);
+    if (error) throw new Error(error);
+    const saved = await this.storage.saveEntity("investments", entry);
+    try {
+      await this.queue.enqueue("investments:record", { __localId: saved.id, ...entry });
+    } catch (error) {
+      await this.storage.deleteEntity("investments", saved.id);
+      throw error;
+    }
+    await this.refresh();
   }
 
   // ── Loan writes ────────────────────────────────────────────────────────

@@ -38,6 +38,7 @@ const ACTION_LABELS: Record<string, string> = {
   "cards:addCard": "New card",
   "cards:updateCard": "Card change",
   "cards:deleteCard": "Card deletion",
+  "investments:record": "Portfolio update",
   "loans:createLoan": "New loan",
   "loans:updateLoan": "Loan edit",
   "loans:deleteLoan": "Loan deletion",

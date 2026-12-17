@@ -15,6 +15,7 @@ import type * as cardsAndIncome from "../cardsAndIncome.js";
 import type * as expenses from "../expenses.js";
 import type * as idempotency from "../idempotency.js";
 import type * as internal_ from "../internal.js";
+import type * as investments from "../investments.js";
 import type * as loans from "../loans.js";
 import type * as userSettings from "../userSettings.js";
 
@@ -32,6 +33,7 @@ declare const fullApi: ApiFromModules<{
   expenses: typeof expenses;
   idempotency: typeof idempotency;
   internal: typeof internal_;
+  investments: typeof investments;
   loans: typeof loans;
   userSettings: typeof userSettings;
 }>;

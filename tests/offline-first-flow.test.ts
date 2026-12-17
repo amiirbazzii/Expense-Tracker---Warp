@@ -36,6 +36,7 @@ jest.mock("../convex/_generated/api", () => ({
       getMyCards: "cardsAndIncome:getMyCards",
       getIncomeCategories: "cardsAndIncome:getIncomeCategories",
     },
+    investments: { record: "investments:record", list: "investments:list" },
     loans: {
       createLoan: "loans:createLoan",
       updateLoan: "loans:updateLoan",
@@ -518,4 +519,50 @@ describe("create → sync → edit", () => {
     expect(balance.totalExpenses).toBe(20);
     expect(balance.balance).toBe(-20);
   });
+});
+
+test("portfolio updates persist offline, sync once and never affect transaction balances", async () => {
+  syncEngine.stop();
+  const entry = {
+    category: "Crypto", value: 42, currency: "USD" as const,
+    holdings: [{ name: "Bitcoin", quantity: 0.1, unit: "BTC" }],
+  };
+  await localDataStore.recordInvestment(entry);
+  await localDataStore.refresh();
+  expect(localDataStore.getSnapshot()).toMatchObject({
+    investments: [{ ...entry, recordedAt: expect.any(Number) }], expenses: [], income: [], cards: [],
+  });
+  expect(await mutationQueue.size()).toBe(1);
+  mutationImpl = async () => "cloud_valuation";
+  syncEngine.start("https://example.convex.cloud", "token-1");
+  await syncEngine.drainNow();
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toEqual({
+    fn: "investments:record",
+    args: { ...entry, recordedAt: expect.any(Number), token: "token-1", idempotencyKey: expect.any(String) },
+  });
+  expect(await localStorageManager.getEntities("investments")).toMatchObject([
+    { cloudId: "cloud_valuation", syncStatus: "synced" },
+  ]);
+});
+
+test("rejected portfolio changes leave the last accepted valuation visible", async () => {
+  syncEngine.stop();
+  const data = { category: "Gold", currency: "USD", holdings: [] };
+  await localStorageManager.saveEntity("investments", { ...data, value: 30, recordedAt: 1 });
+  const bad = await localStorageManager.saveEntity("investments", { ...data, value: 0, recordedAt: 2 });
+  await localStorageManager.setEntitySyncStatus("investments", bad.id, "failed");
+  await localDataStore.refresh();
+  expect(localDataStore.getSnapshot().investments.map(entry => entry.value)).toEqual([30]);
+});
+
+test("an unavailable portfolio backend cannot block the shared transaction queue", async () => {
+  syncEngine.stop();
+  localDataStore.setInvestmentBackendMissing(true);
+  await expect(localDataStore.recordInvestment({
+    category: "Gold", currency: "USD", value: 20, holdings: [],
+  })).rejects.toThrow("Portfolio sync is unavailable");
+  expect(await mutationQueue.size()).toBe(0);
+  expect(localDataStore.getSnapshot().investments).toEqual([]);
+  localDataStore.setInvestmentBackendMissing(false);
 });

@@ -38,6 +38,7 @@ jest.mock("../convex/_generated/api", () => ({
       getMyCards: "cardsAndIncome:getMyCards",
       getIncomeCategories: "cardsAndIncome:getIncomeCategories",
     },
+    investments: { record: "investments:record", list: "investments:list" },
     loans: {
       createLoan: "loans:createLoan",
       updateLoan: "loans:updateLoan",
@@ -98,7 +99,7 @@ let expensesOnServer: any[];
 let queryStartedWith: any[][];
 
 const hydrationClient = {
-  query: (...args: any[]) => (globalThis as any).__convexQuery(...args),
+  query: (...args: any[]) => args[0] === "investments:list" ? { page: [], isDone: true } : (globalThis as any).__convexQuery(...args),
 } as any;
 
 const serverExpense = (id: string, title: string) => ({

@@ -1,7 +1,27 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+export const valuationFields = {
+  category: v.string(),
+  icon: v.optional(v.string()),
+  assetKey: v.optional(v.string()),
+  currency: v.union(v.literal("USD"), v.literal("EUR"), v.literal("GBP"), v.literal("IRR")),
+  value: v.number(),
+  recordedAt: v.number(),
+  holdings: v.array(v.object({
+    name: v.string(),
+    quantity: v.optional(v.number()),
+    unit: v.optional(v.string()),
+    value: v.optional(v.number()),
+  })),
+};
+
 export default defineSchema({
+  investments: defineTable({
+    userId: v.id("users"),
+    ...valuationFields,
+  }).index("by_userId", ["userId"]),
+
   aiUsage: defineTable({
     userId: v.id("users"),
     questions: v.array(v.object({

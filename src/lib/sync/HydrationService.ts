@@ -17,6 +17,8 @@
  * cheap to call on reconnect, on tab focus, and on a timer.
  */
 
+import type { PaginationResult } from "convex/server";
+import type { Doc } from "../../../convex/_generated/dataModel";
 import { ConvexClient } from "convex/browser";
 import { api } from "../../../convex/_generated/api";
 import { localDataStore } from "../store/LocalDataStore";
@@ -52,6 +54,19 @@ const DELETION_AUTHORITATIVE: ReadonlySet<string> = new Set([
   "forValues",
   "loans",
 ]);
+
+async function investmentHistory(client: ConvexClient, token: string) {
+  const entries: Doc<"investments">[] = [];
+  let cursor: string | null = null;
+  while (true) {
+    const result: PaginationResult<Doc<"investments">> = await client.query(api.investments.list, {
+      token, paginationOpts: { cursor, numItems: 100 },
+    });
+    entries.push(...result.page);
+    if (result.isDone) return entries;
+    cursor = result.continueCursor;
+  }
+}
 
 // ── Service ─────────────────────────────────────────────────────────────────
 
@@ -109,7 +124,7 @@ class HydrationService {
       // means the snapshot always reflects whatever drain finished before us.
       await runSyncPhase(async () => {
       const fetchStartedAt = Date.now();
-      const [expenses, income, categories, forValues, cards, incomeCategories, loans] =
+      const [expenses, income, categories, forValues, cards, incomeCategories, loans, investments] =
         await Promise.all([
           client.query(api.expenses.getExpenses, { token }),
           client.query(api.cardsAndIncome.getIncome, { token }),
@@ -118,6 +133,17 @@ class HydrationService {
           client.query(api.cardsAndIncome.getMyCards, { token }),
           client.query(api.cardsAndIncome.getIncomeCategories, { token }),
           client.query(api.loans.getLoans, { token }),
+          // A rolling backend deploy must not block the other collections.
+          investmentHistory(client, token).then(entries => {
+            localDataStore.setInvestmentBackendMissing(false);
+            return entries;
+          }).catch(error => {
+            if (/could not find public function|function not found/i.test(String(error))) {
+              localDataStore.setInvestmentBackendMissing(true);
+            }
+            console.warn("[HydrationService] Investment history unavailable", error);
+            return [];
+          }),
         ]);
 
       // Rows touched by a queued mutation must not be overwritten by the
@@ -138,6 +164,8 @@ class HydrationService {
         fetchStartedAt,
       );
       await this.mergeCollection("forValues", forValues, pendingLocalIds, fetchStartedAt);
+      // Append-only history. A closed position has an explicit zero valuation.
+      await this.mergeCollection("investments", investments, pendingLocalIds, fetchStartedAt);
       await this.mergeCollection("loans", loans, pendingLocalIds, fetchStartedAt);
       await this.mergeCollection(
         "expenses",

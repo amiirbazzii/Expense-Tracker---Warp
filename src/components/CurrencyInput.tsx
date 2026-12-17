@@ -56,7 +56,11 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
 
   // Handle input change
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value.replace(/,/g, ""); // remove existing commas
+    const raw = e.target.value
+      .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776))
+      .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
+      .replace(/[,٬]/g, "")
+      .replace(/٫/g, ".");
 
     // Allow only digits and optional decimal point
     const cleaned = raw.replace(/[^0-9.]/g, "");

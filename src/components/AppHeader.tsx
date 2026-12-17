@@ -9,6 +9,7 @@ import { useSyncStatus } from "@/hooks/useSyncStatus";
 
 const MAIN_PAGES: Record<string, string> = {
   "/dashboard": "Report",
+  "/investments": "Portfolio",
   "/add": "Add Transaction",
   "/settings": "Setting",
   "/expenses": "Add Transaction",

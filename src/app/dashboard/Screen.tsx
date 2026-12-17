@@ -1,11 +1,12 @@
 "use client";
 
-import { appLink } from "@/lib/appNavigation";
+import { Button } from "@/components/Button";
+import { navigate } from "@/lib/appNavigation";
 import { motion } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { BottomNav } from "@/components/BottomNav";
 import AppHeader from "@/components/AppHeader";
-import { ChevronDown, BotMessageSquare } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { DateFilterHeader } from "@/components/DateFilterHeader";
@@ -117,9 +118,7 @@ export default function DashboardPage() {
     <>
       <div className="min-h-screen bg-surface-page">
         <AppHeader right={
-          <a {...appLink("/ask-ai")} className="flex items-center gap-2 min-h-11 px-2 text-sm font-semibold text-ink-primary">
-            <BotMessageSquare size={18} /> Ask AI
-          </a>
+          <Button variant="secondary" size="small" onClick={() => navigate("/ask-ai")}>Ask AI</Button>
         } />
 
         <div className="max-w-md mx-auto p-4 pt-[92px] pb-20">

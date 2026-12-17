@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { appLink } from "@/lib/appNavigation";
 import { motion } from "framer-motion";
-import { CirclePlus, ChartPie, Settings } from "lucide-react";
+import { CirclePlus, ChartPie, ChartNoAxesCombined, Settings } from "lucide-react";
 
 const navItems = [
   {
@@ -17,6 +17,11 @@ const navItems = [
     label: "Report",
   },
   {
+    href: "/investments",
+    icon: ChartNoAxesCombined,
+    label: "Portfolio",
+  },
+  {
     href: "/settings",
     icon: Settings,
     label: "Setting",
@@ -27,8 +32,8 @@ export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-surface-raised border-t border-border-subtle px-4 pt-2 pb-3 md:hidden z-40">
-      <div className="flex justify-around">
+    <nav className="fixed bottom-0 left-0 right-0 bg-surface-raised border-t border-border-subtle px-4 pt-2 pb-3 z-40">
+      <div className="flex justify-around max-w-md mx-auto">
         {navItems.map((item) => {
           const isActive = pathname === item.href ||
             (item.href === "/add" && (pathname === "/expenses" || pathname === "/income" || pathname.startsWith("/expenses/edit") || pathname.startsWith("/income/edit")));

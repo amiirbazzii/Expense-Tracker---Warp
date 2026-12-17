@@ -11,6 +11,7 @@ const EMPTY_SNAPSHOT: LocalDataSnapshot = {
   forValues: [],
   cards: [],
   loans: [],
+  investments: [],
 };
 
 /**
@@ -66,6 +67,7 @@ export function useLocalData() {
     forValues: snapshot.forValues ?? [],
     cards: snapshot.cards ?? [],
     loans: snapshot.loans ?? [],
+    investments: snapshot.investments ?? [],
     isLoading,
     refresh,
     // Exposed for components that previously checked this flag — always local now.

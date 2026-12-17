@@ -9,6 +9,7 @@ jest.mock("../convex/_generated/api", () => ({
   api: {
     expenses: { createExpense: "expenses:createExpense", updateExpense: "expenses:updateExpense", deleteExpense: "d", createCategory: "cc", createForValue: "f", archiveCategory: "a", deleteCategory: "dc", getExpenses: "expenses:getExpenses", getCategories: "c", getForValues: "fv" },
     cardsAndIncome: { createIncome: "ci", updateIncome: "u", deleteIncome: "di", addCard: "ac", updateCard: "uc", deleteCard: "dcard", transferFunds: "t", archiveIncomeCategory: "ai", deleteIncomeCategory: "dic", createIncomeCategory: "cic", getIncome: "i", getMyCards: "m", getIncomeCategories: "ic" },
+    investments: { record: "investments:record", list: "investments:list" },
     loans: { createLoan: "l", updateLoan: "ul", deleteLoan: "dl", payInstallment: "p", getLoans: "gl" },
     userSettings: { update: "us" },
   },
@@ -42,7 +43,7 @@ import { syncEngine } from "../src/lib/sync/SyncEngine";
 import { hydrationService } from "../src/lib/sync/HydrationService";
 
 let expensesOnServer: any[];
-const client = { query: (...a: any[]) => (globalThis as any).__convexQuery(...a) } as any;
+const client = { query: (...a: any[]) => a[0] === "investments:list" ? { page: [], isDone: true } : (globalThis as any).__convexQuery(...a) } as any;
 const hydrate = () => hydrationService.hydrate(client, "token-1", { force: true });
 const doc = (amount: number, extra: Record<string, unknown> = {}) => ({ _id: "cloud_1", _creationTime: 1000, amount, title: "Row", category: ["Food"], for: [], date: 1, ...extra });
 

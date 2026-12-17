@@ -57,6 +57,8 @@ const ACTION_MAP: Record<string, any> = {
   "cards:updateCard": api.cardsAndIncome.updateCard,
   "cards:deleteCard": api.cardsAndIncome.deleteCard,
 
+  "investments:record": api.investments.record,
+
   // Loans
   "loans:createLoan": api.loans.createLoan,
   "loans:updateLoan": api.loans.updateLoan,
@@ -85,6 +87,7 @@ const CREATE_TARGET_COLLECTION: Record<string, string> = {
   "incomeCategories:createIncomeCategory": "incomeCategories",
   "cards:addCard": "cards",
   "loans:createLoan": "loans",
+  "investments:record": "investments",
 };
 
 /**

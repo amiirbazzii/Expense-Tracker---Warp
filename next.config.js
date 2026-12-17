@@ -57,6 +57,7 @@ const APP_SHELL_DOCUMENTS = [
   "/income/edit",
   "/cards",
   "/loans",
+  "/investments",
   "/onboarding",
 ];
 const appShellManifestTransform = async (manifest) => ({
@@ -232,6 +233,7 @@ const withPWA = require("next-pwa")({
           "/settings",
           "/onboarding",
           "/loans",
+          "/investments",
           "/expenses",
           "/income",
         ];

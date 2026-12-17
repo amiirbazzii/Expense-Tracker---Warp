@@ -7,6 +7,7 @@ import Add from "./add/Screen";
 import Report from "./dashboard/Screen";
 import Settings from "./settings/Screen";
 import Cards from "./cards/Screen";
+import Investments from "./investments/Screen";
 import Loans from "./loans/Screen";
 import EditExpense from "./expenses/edit/Screen";
 import EditIncome from "./income/edit/Screen";
@@ -20,6 +21,7 @@ const screens = {
   "/settings": Settings,
   "/cards": Cards,
   "/loans": Loans,
+  "/investments": Investments,
   "/expenses/edit": EditExpense,
   "/income/edit": EditIncome,
   "/ask-ai": AskAI,

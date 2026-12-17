@@ -1,0 +1,19 @@
+.details {
+  width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.share {
+  display: block;
+  font-size: 18px;
+  font-weight: 600;
+}
+@container (min-width: 170px) {
+  .details {
+    font-size: 14px;
+  }
+  .share {
+    font-size: 26px;
+  }
+}

@@ -7,6 +7,7 @@ interface BottomSheetProps {
   open: boolean;
   onClose: () => void;
   title?: string;
+  leftAction?: ReactNode;
   children: ReactNode;
 }
 
@@ -14,12 +15,13 @@ export function BottomSheet({
   open,
   onClose,
   title,
+  leftAction,
   children,
 }: BottomSheetProps) {
   // Close on escape
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) onClose();
     };
     if (open) document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -54,7 +56,7 @@ export function BottomSheet({
 
               {/* Header row */}
               <div className="flex items-center px-4">
-                <div className="flex-1" />
+                <div className="flex-1">{leftAction}</div>
                 <h3 className="text-xl font-medium text-center text-ink-primary">
                   {title}
                 </h3>
