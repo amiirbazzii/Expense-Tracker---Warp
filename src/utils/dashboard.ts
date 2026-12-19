@@ -1,4 +1,6 @@
 export interface ExpenseLike {
+  title?: string;
+  syncStatus?: string;
   amount: number;
   category: string | string[];
   date: number;
@@ -6,6 +8,9 @@ export interface ExpenseLike {
 }
 
 export interface IncomeLike {
+  source?: string;
+  notes?: string;
+  syncStatus?: string;
   amount: number;
   category: string;
   date: number;

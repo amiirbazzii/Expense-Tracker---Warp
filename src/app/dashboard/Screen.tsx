@@ -3,15 +3,17 @@
 import { Button } from "@/components/Button";
 import { navigate } from "@/lib/appNavigation";
 import { motion } from "framer-motion";
-import { useAuth } from "@/contexts/AuthContext";
+import { useSettings } from "@/contexts/SettingsContext";
+import { calendarMonth } from "@/lib/calendarMonth";
+import { formatDate } from "@/lib/formatters";
+import { periods } from "@/features/dashboard/filters";
 import { BottomNav } from "@/components/BottomNav";
 import AppHeader from "@/components/AppHeader";
-import { ChevronDown } from "lucide-react";
+import { SlidersHorizontal, X } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { DateFilterHeader } from "@/components/DateFilterHeader";
 import { CardFilter } from "../../features/dashboard/components/CardFilter";
-import { Chip } from "@/components/Chip";
 import {
   CategoryBreakdownChart,
   DailySpendingChart,
@@ -24,20 +26,13 @@ import DashboardFilterSheet from "@/features/dashboard/components/DashboardFilte
 import { useDashboardData } from "@/features/dashboard/hooks/useDashboardData";
 import { useLoanData } from "@/features/loans/hooks/useLoanData";
 import { DashboardLoanSection } from "@/features/loans/components/DashboardLoanSection";
-import { useOfflineFirstData } from "@/hooks/useOfflineFirstData";
 import { useDashboardFilters } from "@/hooks/useDashboardFilters";
 import { useDashboardDerivedData } from "@/hooks/useDashboardDerivedData";
-import {
-  getIncomeCategoryNames,
-  getExpenseCategoryNames,
-  getExpenseForValues,
-} from "@/utils/dashboard";
 
 export default function DashboardPage() {
-  const { token } = useAuth();
-  const { cards } = useOfflineFirstData();
+  const { settings } = useSettings();
+  const calendar = settings?.calendar ?? "gregorian";
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
-
   const {
     mode,
     setMode,
@@ -45,81 +40,53 @@ export default function DashboardPage() {
     filtersOpen,
     setFiltersOpen,
     setFilters,
-    dateRangeOverride,
-    resetDateFilterIfNeeded,
+    range,
+    today,
+    changeMonth,
+    activeCount,
     hasActiveFilters,
     clearFilters,
-  } = useDashboardFilters();
+  } = useDashboardFilters(calendar);
 
-  const {
-    currentDate,
-    expenses: effExpenses,
-    income: effIncome,
-    monthlyData: effMonthlyData,
-    isLoading: effIsLoading,
-    monthName: effMonthName,
-    year: effYear,
-    goToNextMonth,
-    goToPreviousMonth,
-  } = useDashboardData(token, selectedCardId, dateRangeOverride);
-
+  const { cards, cardExpenses, cardIncome, expenses, income, isLoading } = useDashboardData(
+    selectedCardId,
+    range,
+  );
   const { loans: loanData, isLoading: loanLoading } = useLoanData();
 
-  const loanViewedDate = currentDate
-    ? new Date(currentDate.valueOf())
-    : new Date(0);
-
-  // All three come from the rows on screen, so every option the filter sheet
-  // offers can actually match something in the current month and card.
-  const expenseCategoryNames = useMemo(
-    () => getExpenseCategoryNames(effExpenses || []),
-    [effExpenses],
+  const { datePreset } = filters;
+  const monthly =
+    datePreset === "thisMonth" || datePreset === "lastMonth" || datePreset === "month";
+  const viewed = useMemo(
+    () => calendarMonth(monthly && datePreset !== "thisMonth" ? range.start : today, calendar),
+    [monthly, datePreset, range.start, today, calendar],
   );
-  const forValueNames = useMemo(
-    () => getExpenseForValues(effExpenses || []),
-    [effExpenses],
-  );
-  const incomeCategoryNames = useMemo(
-    () => getIncomeCategoryNames(effIncome || []),
-    [effIncome],
-  );
-
-  const handleNextMonth = () => {
-    if (effIsLoading) return;
-    resetDateFilterIfNeeded();
-    goToNextMonth();
-  };
-
-  const handlePreviousMonth = () => {
-    if (effIsLoading) return;
-    resetDateFilterIfNeeded();
-    goToPreviousMonth();
-  };
 
   const {
     categoryTotalsForMode,
     dailyTotalsForMode,
+    totalExpenses,
+    totalIncome,
     totalForMode,
     filteredExpensesForMode,
     filteredIncomeForMode,
-  } = useDashboardDerivedData(mode, effExpenses || [], effIncome || [], filters);
+  } = useDashboardDerivedData(mode, expenses, income, filters);
 
-  const cardMap = useMemo(() => {
-    const map: Record<string, string> = {};
-    if (cards) {
-      for (const c of cards) {
-        map[c.cardId] = c.cardName;
-      }
-    }
-    return map;
-  }, [cards]);
+  const cardMap = useMemo(
+    () => Object.fromEntries(cards.map((card) => [card.cardId, card.cardName])),
+    [cards],
+  );
 
   return (
     <>
       <div className="min-h-screen bg-surface-page">
-        <AppHeader right={
-          <Button variant="secondary" size="small" onClick={() => navigate("/ask-ai")}>Ask AI</Button>
-        } />
+        <AppHeader
+          right={
+            <Button variant="secondary" size="small" onClick={() => navigate("/ask-ai")}>
+              Ask AI
+            </Button>
+          }
+        />
 
         <div className="max-w-md mx-auto p-4 pt-[92px] pb-20">
           <TotalBalanceCard className="mb-6 rounded-2xl" />
@@ -129,51 +96,72 @@ export default function DashboardPage() {
             className="rounded-xl border border-border-subtle bg-surface-app mb-6 overflow-hidden"
           >
             <div className="px-4 pt-4">
-              <DateFilterHeader
-                monthName={effMonthName}
-                year={effYear}
-                onNextMonth={handleNextMonth}
-                onPreviousMonth={handlePreviousMonth}
-                subtitle="Monthly Summary"
-                isMainTitle={true}
-                isLoading={effIsLoading}
-              />
+              {monthly ? (
+                <DateFilterHeader
+                  monthName={viewed.monthName}
+                  year={viewed.year}
+                  onNextMonth={() => changeMonth(1)}
+                  onPreviousMonth={() => changeMonth(-1)}
+                  subtitle="Monthly Summary"
+                  isMainTitle
+                  isLoading={isLoading}
+                />
+              ) : (
+                <div className="mb-4 text-center">
+                  <h1 className="text-xl font-bold text-ink-primary">
+                    {datePreset === "custom" ? "Custom period" : periods[datePreset]}
+                  </h1>
+                  {datePreset !== "allTime" && (
+                    <p className="text-sm text-ink-secondary">
+                      {formatDate(range.start, calendar)} – {formatDate(range.end, calendar)}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             <DashboardLoanSection
               loans={loanData}
               isLoading={loanLoading}
-              date={loanViewedDate}
+              date={new Date(viewed.date)}
             />
 
-            {cards && (
-              <CardFilter
-                cards={cards}
-                selectedCardId={selectedCardId}
-                onSelectCard={setSelectedCardId}
-                leadingSlot={
-                  <Chip
+            <CardFilter
+              cards={cards}
+              selectedCardId={selectedCardId}
+              onSelectCard={setSelectedCardId}
+              leadingSlot={
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-expanded={filtersOpen}
                     onClick={() => setFiltersOpen(true)}
-                    leftIcon={<ChevronDown size={16} />}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${
+                      hasActiveFilters
+                        ? "border-accent bg-accent text-accent-foreground"
+                        : "border-border-default bg-surface-raised text-ink-secondary"
+                    }`}
                   >
-                    Filter
-                  </Chip>
-                }
-              />
-            )}
+                    <SlidersHorizontal size={14} /> Filter{hasActiveFilters && ` (${activeCount})`}
+                  </button>
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      aria-label="Clear filters"
+                      onClick={clearFilters}
+                      className="rounded-full p-2 text-ink-secondary hover:bg-surface-hover"
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
+                </div>
+              }
+            />
 
             <ModeTabs
               mode={mode}
-              totalExpenses={
-                mode === "expenses"
-                  ? totalForMode
-                  : effMonthlyData?.totalExpenses || 0
-              }
-              totalIncome={
-                mode === "income"
-                  ? totalForMode
-                  : effMonthlyData?.totalIncome || 0
-              }
+              totalExpenses={totalExpenses}
+              totalIncome={totalIncome}
               onChange={setMode}
             />
 
@@ -181,12 +169,10 @@ export default function DashboardPage() {
               <>
                 <CategoryBreakdownChart
                   categoryTotals={categoryTotalsForMode}
+                  transactionTotal={totalForMode}
                 />
                 {Object.keys(dailyTotalsForMode).length > 0 && (
-                  <DailySpendingChart
-                    dailyTotals={dailyTotalsForMode}
-                    mode={mode}
-                  />
+                  <DailySpendingChart dailyTotals={dailyTotalsForMode} mode={mode} />
                 )}
                 <CategoryList
                   categoryTotals={categoryTotalsForMode}
@@ -202,11 +188,10 @@ export default function DashboardPage() {
               // being broken rather than as an empty result.
               <div className="px-4 py-10 text-center">
                 <p className="text-sm font-medium text-ink-primary">
-                  No {mode === "income" ? "income" : "expenses"} match these
-                  filters
+                  No {mode === "income" ? "income" : "expenses"} match these filters
                 </p>
                 <p className="mt-1 text-sm text-ink-secondary">
-                  Try a different category or time period.
+                  Try a different search or time period.
                 </p>
                 <button
                   type="button"
@@ -225,12 +210,11 @@ export default function DashboardPage() {
         <DashboardFilterSheet
           open={filtersOpen}
           onClose={() => setFiltersOpen(false)}
-          title={mode === "expenses" ? "Filter expenses" : "Filter income"}
-          categoriesSuggestions={
-            mode === "income" ? incomeCategoryNames : expenseCategoryNames
-          }
-          forSuggestions={mode === "expenses" ? forValueNames : []}
-          showFor={mode === "expenses"}
+          mode={mode}
+          rows={mode === "expenses" ? cardExpenses : cardIncome}
+          calendar={calendar}
+          currency={settings?.currency ?? "USD"}
+          today={today}
           initial={filters}
           onApply={setFilters}
         />

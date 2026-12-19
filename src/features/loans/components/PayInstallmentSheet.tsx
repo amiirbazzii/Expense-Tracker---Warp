@@ -11,7 +11,9 @@ import InputContainer from "@/components/InputContainer";
 import { Type, CreditCard, Tag, User } from "lucide-react";
 import { Loan } from "../types";
 import { toast } from "sonner";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
+import { useToday } from "@/hooks/useCalendarMonth";
+import { transactionTimestamp } from "@/lib/transactionDates";
 import { useLocalData } from "@/hooks/useLocalData";
 import { localDataStore } from "@/lib/store";
 
@@ -57,7 +59,8 @@ export function PayInstallmentSheet({
   const [cardId, setCardId] = useState("");
   const [category, setCategory] = useState<string[]>([]);
   const [paidFor, setPaidFor] = useState<string[]>([]);
-  const [date, setDate] = useState(new Date());
+  const today = useToday();
+  const [date, setDate] = useState<Date>();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Pre-fill ONLY when the sheet opens (or opens for a different loan).
@@ -70,7 +73,7 @@ export function PayInstallmentSheet({
     setAmount(String(loan.installmentAmount));
     setTitle(loan.name);
     setCategory(["Installment"]);
-    setDate(new Date());
+    setDate(undefined);
     setPaidFor([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, loanId]);
@@ -146,7 +149,7 @@ export function PayInstallmentSheet({
         title: title || loan.name,
         category,
         for: paidFor,
-        date: date.getTime(),
+        date: transactionTimestamp(date),
         cardId: cardId || undefined,
       }, loan.installmentIndex);
 
@@ -247,13 +250,8 @@ export function PayInstallmentSheet({
 
         <CustomDatePicker
           label="Date *"
-          value={format(date, "yyyy-MM-dd")}
-          onChange={(dateString) => {
-            const [year, month, day] = dateString.split("-").map(Number);
-            const newDate = new Date(date);
-            newDate.setFullYear(year, month - 1, day);
-            setDate(newDate);
-          }}
+          value={format(date ?? today, "yyyy-MM-dd")}
+          onChange={(day) => setDate(parseISO(day))}
         />
 
         <Button

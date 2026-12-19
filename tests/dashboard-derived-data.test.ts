@@ -5,7 +5,7 @@ import type { DashboardFilters } from "@/features/dashboard/components/Dashboard
 const baseFilters: DashboardFilters = {
   datePreset: "thisMonth",
   categories: [],
-  forValue: undefined,
+  forValues: undefined,
 };
 
 const expenses = [
@@ -44,7 +44,7 @@ describe("useDashboardDerivedData", () => {
   it("applies the `for` filter to the returned rows", () => {
     const { filteredExpensesForMode } = derive({
       ...baseFilters,
-      forValue: "Personal",
+      forValues: ["Personal"],
     });
 
     expect(filteredExpensesForMode.map((e) => e._id)).toEqual(["e1", "e3"]);
@@ -66,8 +66,8 @@ describe("useDashboardDerivedData", () => {
     for (const filters of [
       baseFilters,
       { ...baseFilters, categories: ["Food"] },
-      { ...baseFilters, forValue: "Personal" },
-      { ...baseFilters, categories: ["Food"], forValue: "Work" },
+      { ...baseFilters, forValues: ["Personal"] },
+      { ...baseFilters, categories: ["Food"], forValues: ["Work"] },
     ]) {
       const { filteredExpensesForMode, categoryTotalsForMode, totalForMode } =
         derive(filters);
@@ -100,4 +100,21 @@ describe("rejected rows", () => {
     const inc = renderHook(() => useDashboardDerivedData("income", expenses as any, [...income, { _id: "i4", amount: 999, category: "Salary", date: 4, syncStatus: "failed" }] as any, baseFilters)).result.current;
     expect(inc.totalForMode).toBe(300);
   });
+});
+
+it("counts multi-tag rows once, applies multiple people and only totals selected categories", () => {
+  const rows = [
+    { title: "كيك", amount: 10, date: 1, category: ["Food", "Cafe"], for: ["Me", "Ali"] },
+    { title: "کیک", amount: 20, date: 1, category: ["Gifts"], for: "Mary" },
+    { title: "کیک", amount: 15, date: 1, category: ["Food"], for: "Other" },
+    { title: "Tea", amount: 10, date: 1, category: ["Food"], for: "Ali" },
+  ];
+  const { result } = renderHook(() => useDashboardDerivedData("expenses", rows, [], {
+    ...baseFilters, categories: ["Food", "Gifts"], forValues: ["Ali", "Mary"],
+    minAmount: 10, maxAmount: 20, query: "کیک",
+  }));
+  expect(result.current.totalForMode).toBe(30);
+  expect(result.current.categoryTotalsForMode).toEqual({ Food: 10, Gifts: 20 });
+  expect(Object.values(result.current.dailyTotalsForMode)).toEqual([30]);
+  expect(result.current.filteredExpensesForMode).toHaveLength(2);
 });

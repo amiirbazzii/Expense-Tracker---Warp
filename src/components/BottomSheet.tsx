@@ -9,6 +9,7 @@ interface BottomSheetProps {
   title?: string;
   leftAction?: ReactNode;
   children: ReactNode;
+  contentClassName?: string;
 }
 
 export function BottomSheet({
@@ -17,6 +18,7 @@ export function BottomSheet({
   title,
   leftAction,
   children,
+  contentClassName = "max-h-[70vh] overflow-y-auto p-4 pb-10",
 }: BottomSheetProps) {
   // Close on escape
   useEffect(() => {
@@ -84,7 +86,7 @@ export function BottomSheet({
               </div>
 
               {/* Content */}
-              <div className="max-h-[70vh] overflow-y-auto p-4 pb-10">
+              <div className={contentClassName}>
                 {children}
               </div>
             </div>

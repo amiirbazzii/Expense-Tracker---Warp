@@ -8,10 +8,11 @@ import { CHART_COLORS } from "@/lib/design/chartColors";
 
 interface CategoryBreakdownChartProps {
   categoryTotals: Record<string, number>;
+  transactionTotal?: number;
   title?: string; // optional custom title inside the capsule
 }
 
-export function CategoryBreakdownChart({ categoryTotals, title }: CategoryBreakdownChartProps) {
+export function CategoryBreakdownChart({ categoryTotals, transactionTotal, title }: CategoryBreakdownChartProps) {
   const { settings } = useSettings();
 
   // Guard clauses
@@ -25,7 +26,6 @@ export function CategoryBreakdownChart({ categoryTotals, title }: CategoryBreakd
   const entries = Object.entries(filtered);
   if (entries.length === 0) return null;
 
-  const total = entries.reduce((acc, [, v]) => acc + (v || 0), 0);
 
   // Prepare legend data sorted by highest expenses and with consistent color mapping
   const allLegend = useMemo(() => {
@@ -66,7 +66,8 @@ export function CategoryBreakdownChart({ categoryTotals, title }: CategoryBreakd
   }, [d]);
 
   // Selection state for click-to-focus behavior
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selection, setSelected] = useState<string | null>(null);
+  const selected = selection && Object.hasOwn(filtered, selection) ? selection : null;
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleLegendClick = (label: string) => {
@@ -139,7 +140,9 @@ export function CategoryBreakdownChart({ categoryTotals, title }: CategoryBreakd
   }, []);
 
   const centerTitle = selected ? `Total ${selected}` : (title ?? "Total");
-  const centerValue = enabledTotal;
+  // A transaction tagged with two categories contributes to both segments,
+  // but must only count once toward the overall amount.
+  const centerValue = selected ? enabledTotal : (transactionTotal ?? enabledTotal);
 
   return (
     <motion.div

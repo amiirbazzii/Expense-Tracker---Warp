@@ -17,7 +17,9 @@ export const LazyToaster = dynamic(
         default: (props: React.ComponentProps<typeof SonnerToaster>) => (
           <SonnerToaster
             theme="system"
+            closeButton
             toastOptions={{
+              classNames: { closeButton: "size-7! [&>svg]:size-4!" },
               className: "bg-surface-raised text-ink-primary border border-border-subtle shadow-card",
             }}
             {...props}

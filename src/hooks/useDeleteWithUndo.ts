@@ -11,22 +11,32 @@ export function useDeleteWithUndo<T extends { _id: string }>(
     (id: string) => {
       setPendingDeletions((prev) => [...prev, id]);
 
+      // Sonner can notify dismissal after Undo or after the timer fires.
+      // Only the first action should settle this deletion.
+      let settled = false;
+      const commit = async () => {
+        if (settled) return;
+        settled = true;
+        try {
+          await deleteFn(id);
+        } catch {
+          toast.error(`Failed to delete ${label.toLowerCase()}.`);
+          setPendingDeletions((prev) => prev.filter((p) => p !== id));
+        }
+      };
+
       const toastId = toast.success(`${label} deleted`, {
         action: {
           label: "Undo",
           onClick: () => {
+            if (settled) return;
+            settled = true;
             setPendingDeletions((prev) => prev.filter((p) => p !== id));
             toast.dismiss(toastId);
           },
         },
-        onAutoClose: async () => {
-          try {
-            await deleteFn(id);
-          } catch {
-            toast.error(`Failed to delete ${label.toLowerCase()}.`);
-            setPendingDeletions((prev) => prev.filter((p) => p !== id));
-          }
-        },
+        onAutoClose: commit,
+        onDismiss: commit,
         duration: 5000,
       });
     },

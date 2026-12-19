@@ -9,6 +9,13 @@ import { ExpenseCard } from "@/components/cards/ExpenseCard";
 import { IncomeCard } from "@/components/cards/IncomeCard";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 
+import { EditExpenseSheet } from "@/components/EditExpenseSheet";
+import { EditIncomeSheet } from "@/components/EditIncomeSheet";
+import type { Id } from "../../../../../convex/_generated/dataModel";
+import { useDeleteWithUndo } from "@/hooks/useDeleteWithUndo";
+import { localDataStore, type ExpenseDoc as Expense, type IncomeDoc as Income } from "@/lib/store";
+import { newestTransactionFirst } from "@/lib/transactionDates";
+
 /** Rejected rows always get a badge; unsent rows only while offline. */
 function badgeFor(
   syncStatus: string | undefined,
@@ -18,15 +25,6 @@ function badgeFor(
   if (syncStatus === "pending" && !isOnline) return "pending";
   return undefined;
 }
-import { EditExpenseSheet } from "@/components/EditExpenseSheet";
-import { EditIncomeSheet } from "@/components/EditIncomeSheet";
-import type { Id } from "../../../../../convex/_generated/dataModel";
-import { useDeleteWithUndo } from "@/hooks/useDeleteWithUndo";
-import { localDataStore } from "@/lib/store";
-import type { Expense } from "../../types/expense";
-import type { Income } from "../../types/income";
-
-const byNewestFirst = <T extends { date: number }>(a: T, b: T) => b.date - a.date;
 
 interface CategoryListProps {
   categoryTotals: Record<string, number>;
@@ -62,16 +60,16 @@ export function CategoryList({ categoryTotals, expenses = [], income = [], mode 
     if (!openCategory || mode === 'income') return [] as Expense[];
     return (expenses || [])
       .filter((e) =>
-        Array.isArray(e.category) ? e.category.includes(openCategory) : (e as any).category === openCategory
+        Array.isArray(e.category) ? e.category.includes(openCategory) : e.category === openCategory
       )
-      .sort(byNewestFirst);
+      .sort(newestTransactionFirst);
   }, [expenses, openCategory, mode]);
 
   const incomeInCategory = useMemo(() => {
     if (!openCategory || mode !== 'income') return [] as Income[];
     return (income || [])
       .filter((i) => i.category === openCategory)
-      .sort(byNewestFirst);
+      .sort(newestTransactionFirst);
   }, [income, openCategory, mode]);
 
   // Hides a row for the length of the undo window, before the delete lands.
@@ -125,9 +123,9 @@ export function CategoryList({ categoryTotals, expenses = [], income = [], mode 
               ? visibleIncome.map((item) => (
                   <IncomeCard
                     key={String(item._id)}
-                    status={badgeFor((item as { syncStatus?: string }).syncStatus, isOnline)}
-                    income={item as any}
-                    cardName={cardMap[(item as any).cardId] || "Unknown Card"}
+                    status={badgeFor(item.syncStatus, isOnline)}
+                    income={item}
+                    cardName={cardMap[item.cardId ?? ""] || "Unknown Card"}
                     onDelete={(id) => deleteIncome(String(id))}
                     onEdit={(id) => setEditIncomeId(id as Id<"income">)}
                   />
@@ -135,9 +133,9 @@ export function CategoryList({ categoryTotals, expenses = [], income = [], mode 
               : visibleExpenses.map((item) => (
                   <ExpenseCard
                     key={String(item._id)}
-                    status={badgeFor((item as { syncStatus?: string }).syncStatus, isOnline)}
-                    expense={item as any}
-                    cardName={cardMap[(item as any).cardId] || "Unknown Card"}
+                    status={badgeFor(item.syncStatus, isOnline)}
+                    expense={item}
+                    cardName={cardMap[item.cardId ?? ""] || "Unknown Card"}
                     onDelete={(id) => deleteExpense(String(id))}
                     onEdit={(id) => setEditExpenseId(id as Id<"expenses">)}
                   />

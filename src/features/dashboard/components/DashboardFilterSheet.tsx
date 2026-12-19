@@ -1,196 +1,359 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useId, useMemo, useState } from "react";
+import { format, parseISO } from "date-fns";
+import { CalendarDays, Check, Search, Tag, Users, Wallet, X } from "lucide-react";
 import { BottomSheet } from "@/components/BottomSheet";
-import { Button } from "@/components/Button";
 import { CustomDatePicker } from "@/components/CustomDatePicker";
-import InputContainer from "@/components/InputContainer";
-import { Calendar, Filter as FilterIcon, ChevronDown, Tag, Users } from "lucide-react";
+import { CurrencyInput } from "@/components/CurrencyInput";
+import type { Calendar, Currency } from "@/contexts/SettingsContext";
+import { formatCurrency, formatDate } from "@/lib/formatters";
+import { getExpenseCategoryNames, getExpenseForValues } from "@/utils/dashboard";
+import {
+  emptyFilters,
+  filterRange,
+  filterRows,
+  inRange,
+  isReportable,
+  periods,
+  type DashboardFilters,
+  type DashboardRow,
+  type DatePreset,
+  type Mode,
+} from "../filters";
 
-// One heading treatment for every section, so the sheet reads as a single list
-// of filters rather than three differently-styled blocks.
-const SECTION_LABEL =
-  "flex items-center gap-2 text-sm font-medium text-ink-primary mb-3";
-
-export type DatePreset = "thisMonth" | "lastMonth" | "last7Days" | "custom";
-
-export interface DashboardFilters {
-  datePreset: DatePreset;
-  start?: number;
-  end?: number;
-  categories: string[];
-  forValue?: string; // only used for expenses
-}
+export type { DashboardFilters, DatePreset } from "../filters";
 
 interface DashboardFilterSheetProps {
   open: boolean;
   onClose: () => void;
-  title?: string;
-  categoriesSuggestions: string[];
-  forSuggestions: string[];
-  showFor?: boolean;
+  mode: Mode;
+  rows: DashboardRow[];
+  calendar: Calendar;
+  currency: Currency;
+  today: number;
   initial: DashboardFilters;
   onApply: (filters: DashboardFilters) => void;
 }
 
-export function DashboardFilterSheet({ open, onClose, title = "Filters", categoriesSuggestions, forSuggestions, showFor = true, initial, onApply }: DashboardFilterSheetProps) {
-  const [datePreset, setDatePreset] = useState<DatePreset>(initial.datePreset);
-  const [start, setStart] = useState<number | undefined>(initial.start);
-  const [end, setEnd] = useState<number | undefined>(initial.end);
-  const [category, setCategory] = useState<string>(initial.categories?.[0] || "");
-  const [forValue, setForValue] = useState<string>(initial.forValue || "");
+const heading = "flex items-center gap-2 text-sm font-medium text-ink-primary";
+const option = "min-h-10 rounded-field border px-2 text-xs font-medium transition-colors";
+const selected = "border-accent bg-accent text-accent-foreground";
+const inactive =
+  "border-border-default text-ink-secondary hover:bg-surface-hover hover:text-ink-primary";
 
-  useEffect(() => {
-    if (!open) return;
-    setDatePreset(initial.datePreset);
-    setStart(initial.start);
-    setEnd(initial.end);
-    setCategory(initial.categories?.[0] || "");
-    setForValue(initial.forValue || "");
-  }, [open, initial]);
-
-  const handleApply = () => {
-    onApply({ datePreset, start, end, categories: category ? [category] : [], forValue: forValue || undefined });
-    onClose();
-  };
-
-  const handleReset = () => {
-    setDatePreset("thisMonth");
-    setStart(undefined);
-    setEnd(undefined);
-    setCategory("");
-    setForValue("");
-  };
+function Choices({
+  label,
+  choices,
+  values,
+  onChange,
+}: {
+  label: "Category" | "For";
+  choices: string[];
+  values: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const Icon = label === "For" ? Users : Tag;
+  // Keep active choices removable even when the user changes the period or card.
+  const options = Array.from(new Set([...choices, ...values]));
+  const visible = expanded ? options : options.filter((name, i) => i < 5 || values.includes(name));
 
   return (
-    <BottomSheet open={open} onClose={onClose} title={title}>
-      <div className="space-y-6">
-        {/* Date Range */}
-        <section>
-          <h4 className={SECTION_LABEL}><Calendar size={16} /> Time period</h4>
-          {/* Two columns: "This month" / "Last month" do not fit across four
-              at this sheet's width and were wrapping mid-label. */}
-          <div className="grid grid-cols-2 gap-2">
-            {([
-              { key: "thisMonth", label: "This month" },
-              { key: "lastMonth", label: "Last month" },
-              { key: "last7Days", label: "Last 7 days" },
-              { key: "custom", label: "Custom" },
-            ] as const).map(({ key, label }) => (
+    <fieldset className="min-w-0">
+      <legend className="mb-3 w-full">
+        <span className="flex items-center justify-between gap-2">
+          <span className={heading}>
+            <Icon size={16} />
+            {label}
+          </span>
+          <span className="text-xs text-ink-secondary">
+            {values.length ? `${values.length} selected` : "All"}
+          </span>
+        </span>
+      </legend>
+      <div className="flex flex-wrap gap-2">
+        {visible.map((name) => {
+          const active = values.includes(name);
+          return (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={active}
+              onClick={() =>
+                onChange(active ? values.filter((v) => v !== name) : [...values, name])
+              }
+              className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-2 text-sm transition-colors ${active ? selected : inactive}`}
+            >
+              {active && <Check size={14} className="shrink-0" />}
+              <span className="wrap-anywhere" dir="auto">
+                {name}
+              </span>
+            </button>
+          );
+        })}
+        {options.length === 0 && (
+          <p className="text-sm text-ink-secondary">
+            No {label === "For" ? "people" : "categories"} in this period
+          </p>
+        )}
+        {(expanded || visible.length < options.length) && (
+          <button
+            type="button"
+            className="px-2 py-2 text-sm font-medium text-ink-link"
+            onClick={() => setExpanded(!expanded)}
+            aria-expanded={expanded}
+          >
+            {expanded ? "Show less" : `+${options.length - visible.length} more`}
+          </button>
+        )}
+      </div>
+    </fieldset>
+  );
+}
+
+function FilterEditor({
+  formId,
+  rows,
+  initial,
+  mode,
+  calendar,
+  currency,
+  today,
+  onApply,
+  onClose,
+}: DashboardFilterSheetProps & { formId: string }) {
+  const [draft, setDraft] = useState(initial);
+  const [min, setMin] = useState(initial.minAmount?.toString() ?? "");
+  const [max, setMax] = useState(initial.maxAmount?.toString() ?? "");
+  const { datePreset, start, end } = draft;
+  const custom = datePreset === "custom";
+  const filters: DashboardFilters = {
+    datePreset,
+    start: custom || datePreset === "month" ? start : undefined,
+    end: custom ? end : undefined,
+    categories: draft.categories,
+    forValues: mode === "expenses" ? draft.forValues : undefined,
+    query: draft.query?.trim() || undefined,
+    minAmount: min ? Number(min) : undefined,
+    maxAmount: max ? Number(max) : undefined,
+  };
+  const range = useMemo(
+    () => filterRange({ datePreset, start, end }, calendar, today),
+    [datePreset, start, end, calendar, today],
+  );
+  const dateError =
+    custom && !(range.start <= range.end)
+      ? start === undefined || end === undefined
+        ? "Choose a start and end date."
+        : "Start must be on or before end."
+      : "";
+  const amountError = [min, max].some((v) => !Number.isFinite(Number(v)) || Number(v) < 0)
+    ? "Enter a valid amount."
+    : min && max && Number(min) > Number(max)
+      ? "Minimum cannot exceed maximum."
+      : "";
+  const invalid = Boolean(dateError || amountError);
+  const periodRows = useMemo(
+    () => rows.filter((row) => isReportable(row) && inRange(row, range)),
+    [rows, range],
+  );
+  const categories = useMemo(() => getExpenseCategoryNames(periodRows), [periodRows]);
+  const people = useMemo(() => getExpenseForValues(periodRows), [periodRows]);
+  const matches = invalid ? [] : filterRows(periodRows, filters);
+  const total = matches.reduce((sum, row) => sum + row.amount, 0);
+
+  function choosePeriod(preset: DatePreset) {
+    setDraft({
+      ...draft,
+      datePreset: preset,
+      start: preset === "month" ? initial.start : datePreset === "month" ? undefined : start,
+    });
+  }
+
+  return (
+    <form
+      id={formId}
+      className="flex min-h-0 flex-col"
+      noValidate
+      onReset={() => {
+        setDraft(emptyFilters);
+        setMin("");
+        setMax("");
+      }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (invalid) return;
+        onApply(custom ? { ...filters, ...range } : filters);
+        onClose();
+      }}
+    >
+      <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain px-4 pt-3 pb-5">
+        <div className="flex min-h-12 items-center gap-2.5 rounded-field border border-border-default bg-surface-field px-3 focus-within:border-accent">
+          <Search className="shrink-0 text-ink-secondary" size={18} />
+          <input
+            aria-label="Search transactions"
+            placeholder={mode === "expenses" ? "Search expenses" : "Search income or notes"}
+            className="min-w-0 flex-1 bg-transparent text-base text-ink-primary outline-none placeholder:text-ink-secondary"
+            value={draft.query ?? ""}
+            onChange={(event) => setDraft({ ...draft, query: event.target.value })}
+          />
+          {draft.query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              className="p-2 text-ink-secondary"
+              onClick={() => setDraft({ ...draft, query: "" })}
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        <fieldset className="min-w-0">
+          <legend className={`${heading} mb-3`}>
+            <CalendarDays size={16} />
+            Time period
+          </legend>
+          <div className="grid grid-cols-2 min-[360px]:grid-cols-3 gap-2">
+            {initial.datePreset === "month" && initial.start !== undefined && (
+              <button
+                type="button"
+                className={`col-span-full ${option} ${datePreset === "month" ? selected : inactive}`}
+                aria-pressed={datePreset === "month"}
+                onClick={() => choosePeriod("month")}
+              >
+                {formatDate(initial.start, calendar, "MMMM yyyy")}
+              </button>
+            )}
+            {(Object.keys(periods) as Array<keyof typeof periods>).map((key) => (
               <button
                 key={key}
                 type="button"
                 aria-pressed={datePreset === key}
-                onClick={() => setDatePreset(key)}
-                className={`text-sm rounded-full border px-3 py-2 transition-colors ${datePreset === key ? "bg-accent text-accent-foreground border-accent" : "bg-surface-raised text-ink-secondary border-border-default hover:bg-surface-hover hover:text-ink-primary"}`}
+                onClick={() => choosePeriod(key)}
+                className={`${option} ${datePreset === key ? selected : inactive}`}
               >
-                {label}
+                {periods[key]}
               </button>
             ))}
           </div>
-
-          {datePreset === "custom" && (
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <CustomDatePicker
-                label="Start"
-                value={start ? new Date(start).toISOString().slice(0,10) : ""}
-                onChange={(val) => {
-                  const [y, m, d] = val.split("-").map(Number);
-                  const dt = new Date();
-                  dt.setHours(0,0,0,0);
-                  dt.setFullYear(y, m-1, d);
-                  setStart(dt.getTime());
-                }}
-              />
-              <CustomDatePicker
-                label="End"
-                value={end ? new Date(end).toISOString().slice(0,10) : ""}
-                onChange={(val) => {
-                  const [y, m, d] = val.split("-").map(Number);
-                  const dt = new Date();
-                  dt.setHours(23,59,59,999);
-                  dt.setFullYear(y, m-1, d);
-                  setEnd(dt.getTime());
-                }}
-              />
+          {custom && (
+            <div className="mt-3 space-y-2">
+              {(["start", "end"] as const).map((key) => {
+                const value = draft[key];
+                const label = key === "start" ? "Start" : "End";
+                return (
+                  <div key={key} className="flex items-center gap-3">
+                    <span className="w-12 shrink-0 text-sm text-ink-secondary">{label}</span>
+                    <CustomDatePicker
+                      label={`Select ${key} date`}
+                      value={value === undefined ? "" : format(value, "yyyy-MM-dd")}
+                      onChange={(day) =>
+                        setDraft({ ...draft, [key]: day ? parseISO(day).getTime() : undefined })
+                      }
+                    />
+                  </div>
+                );
+              })}
+              {dateError && (
+                <p role="alert" className="text-xs text-danger-text">
+                  {dateError}
+                </p>
+              )}
             </div>
           )}
-        </section>
+        </fieldset>
 
-        {/* Category dropdown */}
-        <section>
-          <label className={SECTION_LABEL} htmlFor="filter-category">
-            <Tag size={16} /> Category
-          </label>
-          <InputContainer
-            rightAdornment={(
-              <ChevronDown className="text-ink-secondary" size={18} />
-            )}
-          >
-            <select
-              id="filter-category"
-              className="w-full bg-transparent outline-none text-ink-primary placeholder:text-ink-secondary py-1 px-0 appearance-none"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-            >
-              <option value="" className="bg-surface-raised text-ink-primary">All categories</option>
-              {categoriesSuggestions.map((c, i) => (
-                <option key={`${c}-${i}`} value={c} className="bg-surface-raised text-ink-primary">{c}</option>
-              ))}
-            </select>
-          </InputContainer>
-        </section>
+        <fieldset className="min-w-0">
+          <legend className={`${heading} mb-3`}>
+            <Wallet size={16} />
+            Amount
+            <span className="text-xs font-normal text-ink-secondary">
+              {currency === "IRR" ? "Toman" : currency}
+            </span>
+          </legend>
+          <div className="grid grid-cols-2 gap-2">
+            <CurrencyInput
+              aria-label="Minimum amount"
+              placeholder="Min"
+              currencySymbol=""
+              value={min}
+              onChangeValue={setMin}
+            />
+            <CurrencyInput
+              aria-label="Maximum amount"
+              placeholder="Max"
+              currencySymbol=""
+              value={max}
+              onChangeValue={setMax}
+            />
+          </div>
+          {amountError && (
+            <p role="alert" className="mt-2 text-xs text-danger-text">
+              {amountError}
+            </p>
+          )}
+        </fieldset>
 
-        {/* For (expenses only) */}
-        {showFor && (
-          <section>
-            <label className={SECTION_LABEL} htmlFor="filter-for">
-              <Users size={16} /> For
-            </label>
-            <InputContainer
-              rightAdornment={(
-                <ChevronDown className="text-ink-secondary" size={18} />
-              )}
-            >
-              <select
-                id="filter-for"
-                className="w-full bg-transparent outline-none text-ink-primary placeholder:text-ink-secondary py-1 px-0 appearance-none"
-                value={forValue}
-                onChange={(e) => setForValue(e.target.value)}
-              >
-                <option value="" className="bg-surface-raised text-ink-primary">All</option>
-                {forSuggestions.map((f, i) => (
-                  <option key={`${f}-${i}`} value={f} className="bg-surface-raised text-ink-primary">{f}</option>
-                ))}
-              </select>
-            </InputContainer>
-          </section>
+        <Choices
+          label="Category"
+          choices={categories}
+          values={draft.categories}
+          onChange={(categories) => setDraft({ ...draft, categories })}
+        />
+        {mode === "expenses" && (
+          <Choices
+            label="For"
+            choices={people}
+            values={draft.forValues ?? []}
+            onChange={(forValues) => setDraft({ ...draft, forValues })}
+          />
         )}
-
-        {/* Both actions used to be the same default (primary) variant, sitting
-            at opposite edges at their intrinsic widths with a gap floating
-            between them. Reset is the secondary action, so it reads as one:
-            the row is now a single full-width unit with Apply given the
-            greater weight. */}
-        <div className="flex items-stretch gap-3 pt-4 border-t border-border-subtle">
-          <Button
-            variant="secondary"
-            size="medium"
-            className="flex-1"
-            onClick={handleReset}
-          >
-            Reset
-          </Button>
-          <Button
-            size="medium"
-            className="flex-[2] gap-2"
-            onClick={handleApply}
-          >
-            <FilterIcon size={18} />
-            Apply filters
-          </Button>
-        </div>
       </div>
+
+      <div className="flex shrink-0 items-center gap-3 border-t border-border-subtle px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="min-w-0 flex-1" aria-live="polite">
+          {invalid ? (
+            <p className="text-sm text-ink-secondary">Check filters</p>
+          ) : (
+            <>
+              <p className="text-xs text-ink-secondary">
+                {matches.length} {matches.length === 1 ? "result" : "results"}
+              </p>
+              <p className="wrap-anywhere text-sm font-semibold text-ink-primary">
+                {formatCurrency(total, currency)}
+              </p>
+            </>
+          )}
+        </div>
+        <button
+          type="submit"
+          disabled={invalid}
+          className="min-h-12 w-1/2 rounded-xl bg-accent px-3 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-hover disabled:opacity-40"
+        >
+          Apply filters
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function DashboardFilterSheet(props: DashboardFilterSheetProps) {
+  const formId = useId();
+  return (
+    <BottomSheet
+      open={props.open}
+      onClose={props.onClose}
+      title={props.mode === "expenses" ? "Filter expenses" : "Filter income"}
+      contentClassName="flex max-h-[calc(92dvh-73px)] flex-col"
+      leftAction={
+        <button type="reset" form={formId} className="min-h-11 text-sm font-medium text-ink-link">
+          Reset
+        </button>
+      }
+    >
+      <FilterEditor {...props} formId={formId} />
     </BottomSheet>
   );
 }

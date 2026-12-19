@@ -1,5 +1,6 @@
 "use client";
 
+import { parseISO } from "date-fns";
 import { Line } from 'react-chartjs-2';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler, Chart } from 'chart.js';
@@ -54,12 +55,12 @@ export function DailySpendingChart({ dailyTotals, mode = 'expenses', title, _col
 
   const entries = useMemo(() => {
     return Object.entries(dailyTotals)
-      .map(([d, v]) => [new Date(d), v] as const)
+      .map(([d, v]) => [parseISO(d), v] as const)
       .sort((a, b) => a[0].getTime() - b[0].getTime());
   }, [dailyTotals]);
 
   const labels = useMemo(() =>
-    entries.map(([date]) => settings ? formatDate(date, settings.calendar, 'yyyy/MM/dd') : date.toISOString().slice(0, 10)),
+    entries.map(([date]) => formatDate(date, settings?.calendar ?? 'gregorian', 'yyyy/MM/dd')),
     [entries, settings]
   );
 

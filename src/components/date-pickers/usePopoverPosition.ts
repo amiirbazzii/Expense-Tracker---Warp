@@ -29,25 +29,25 @@ export function usePopoverPosition({
       const popoverHeight = popoverElement?.offsetHeight || 400;
       const viewportWidth = window.innerWidth;
       const viewportHeight = window.innerHeight;
-      const spaceBelow = viewportHeight - triggerRect.bottom;
-      const spaceAbove = triggerRect.top;
-      const showBelow = spaceBelow >= popoverHeight || spaceAbove < popoverHeight;
-
       const margin = 8;
-      let left = triggerRect.left;
-      if (left + popoverWidth > viewportWidth - margin) {
-        left = viewportWidth - popoverWidth - margin;
-      }
-      if (left < margin) left = margin;
+      const width = Math.min(popoverWidth, viewportWidth - 2 * margin);
+      const maxHeight = viewportHeight - 2 * margin;
+      const below = triggerRect.bottom + 4;
+      const above = triggerRect.top - 4 - popoverHeight;
+      // Center in the viewport when neither side fits (common in a sheet).
+      const top = below + popoverHeight <= viewportHeight - margin
+        ? below
+        : above >= margin ? above : Math.max(margin, (viewportHeight - popoverHeight) / 2);
 
       setPopoverStyle({
         position: "fixed",
         zIndex: 50,
-        width: popoverWidth,
-        left,
-        ...(showBelow
-          ? { top: triggerRect.bottom + 4 }
-          : { bottom: viewportHeight - triggerRect.top + 4 }),
+        width,
+        maxHeight,
+        overflowY: "auto",
+        overscrollBehavior: "contain",
+        left: Math.max(margin, Math.min(triggerRect.left, viewportWidth - width - margin)),
+        top,
       });
     };
 

@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { BottomNav } from "@/components/BottomNav";
 import AppHeader from "@/components/AppHeader";
 import { Plus, ChevronRight } from "lucide-react";
 import { DateFilterHeader } from "@/components/DateFilterHeader";
-import moment from "jalali-moment";
+import { useCalendarMonth } from "@/hooks/useCalendarMonth";
 import { useSettings } from "@/contexts/SettingsContext";
 import { toast } from "sonner";
 import { Button } from "@/components/Button";
@@ -29,14 +29,8 @@ import {
 
 export default function LoansPage() {
   const { settings } = useSettings();
-  const isJalali = settings?.calendar === "jalali";
-
-  // Keep the viewed month as a date so each loan can interpret it in its own calendar.
-  const [currentDate, setCurrentDate] = useState(() => moment());
-
-  useEffect(() => {
-    moment.locale(isJalali ? "fa" : "en");
-  }, [isJalali]);
+  const { date: currentDate, monthName, year: displayYear, goToNextMonth, goToPreviousMonth } =
+    useCalendarMonth(settings?.calendar ?? "gregorian");
 
   // Loan data hook
   const {
@@ -67,18 +61,18 @@ export default function LoansPage() {
   // Handle month navigation
   const handleNextMonth = () => {
     if (isLoading) return;
-    setCurrentDate((d) => d.clone().add(1, "month"));
+    goToNextMonth();
   };
 
   const handlePreviousMonth = () => {
     if (isLoading) return;
-    setCurrentDate((d) => d.clone().subtract(1, "month"));
+    goToPreviousMonth();
   };
 
   // Filter loans for the selected month
   const filteredLoans = useMemo(() => {
     if (!loans) return [];
-    const viewedDate = new Date(currentDate.valueOf());
+    const viewedDate = new Date(currentDate);
     return loans
       .map((loan) => {
         const installmentIndex = installmentIndexForMonth(loan, viewedDate);
@@ -98,14 +92,6 @@ export default function LoansPage() {
         return a.isInstallmentPaid ? 1 : -1;
       });
   }, [loans, currentDate]);
-
-  // Header text in the user's calendar (Jalali month/year for Jalali users).
-  const monthName = isJalali
-    ? currentDate.format("jMMMM")
-    : currentDate.format("MMMM");
-  const displayYear = isJalali
-    ? currentDate.format("jYYYY")
-    : currentDate.format("YYYY");
 
   // Handlers
   const handlePayInstallment = (loan: Loan & { installmentIndex: number }) => {

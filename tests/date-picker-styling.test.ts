@@ -89,6 +89,15 @@ describe('Date Picker Styling & Overlap Prevention', () => {
       calendarClassName: 'rmdp-custom',
     };
 
+    it('clamps the selected day when navigating to a shorter month', () => {
+      const onChange = jest.fn();
+      const { result } = renderHook(() => useDatePickerState('2026-01-31', onChange, config));
+      act(() => result.current.open());
+      act(() => result.current.goForward());
+      act(() => result.current.handleConfirm());
+      expect(onChange).toHaveBeenCalledWith('2026-02-28');
+    });
+
     it('does not apply !bg-surface-hover to today date span in handleMapDays', () => {
       const { result } = renderHook(() =>
         useDatePickerState('2026-10-15', () => {}, config)

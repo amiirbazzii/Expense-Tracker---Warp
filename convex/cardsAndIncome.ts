@@ -531,6 +531,7 @@ export const transferFunds = idempotentMutation({
     fromCardId: v.id("cards"),
     toCardId: v.id("cards"),
     amount: v.number(),
+    date: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const user = await getUserByToken(ctx, args.token);
@@ -578,12 +579,16 @@ export const transferFunds = idempotentMutation({
     }
 
     const now = Date.now();
+    // Older clients did not send a transaction time. Offline transfers from
+    // newer clients keep their original instant on both sides of the transfer.
+    const date = args.date ?? now;
+    if (!Number.isFinite(date)) throw new ConvexError("Invalid transfer date.");
 
     // Create an expense for the 'from' card
     const expenseId = await ctx.db.insert("expenses", {
       amount: args.amount,
       cardId: args.fromCardId,
-      date: now,
+      date,
       title: `Transfer to ${toCard.name}`,
       category: ["Card Transfer"],
       for: [],
@@ -595,7 +600,7 @@ export const transferFunds = idempotentMutation({
     const incomeId = await ctx.db.insert("income", {
       amount: args.amount,
       cardId: args.toCardId,
-      date: now,
+      date,
       source: "Card Transfer",
       category: "Card Transfer",
       notes: `Transfer from ${fromCard.name}`,

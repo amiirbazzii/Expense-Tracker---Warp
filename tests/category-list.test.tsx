@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
@@ -157,6 +157,19 @@ describe("CategoryList category sheet", () => {
     await options.onAutoClose();
 
     expect(deleteExpense).toHaveBeenCalledWith("e1");
+  });
+
+  it.each([true, false])("settles a dismissed toast exactly once (undo = %s)", async (undo) => {
+    renderExpenses();
+    const user = await openCategory("Food");
+    await user.click(screen.getByText("Weekly shop"));
+    await user.click(screen.getAllByRole("button", { name: "Delete" })[0]);
+    const [, options] = (toast.success as jest.Mock).mock.calls.at(-1);
+    if (undo) act(() => options.action.onClick());
+    await options.onDismiss();
+    await options.onAutoClose();
+    expect(deleteExpense).toHaveBeenCalledTimes(undo ? 0 : 1);
+    if (undo) expect(screen.getByText("Weekly shop")).toBeInTheDocument();
   });
 
   it("wires income cards to the income edit sheet", async () => {

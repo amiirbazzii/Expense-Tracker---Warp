@@ -78,6 +78,7 @@ export function useCardTransfer(): UseCardTransferResult {
         fromCardId: fromCard,
         toCardId: toCard,
         amount: transferAmount,
+        date: now,
         localExpenseId: localExpense.id,
         localIncomeId: localIncome.id,
       });

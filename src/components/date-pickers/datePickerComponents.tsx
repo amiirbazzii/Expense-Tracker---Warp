@@ -72,6 +72,13 @@ export function DatePickerTrigger({
         rightAdornment={DROPDOWN_ICON}
       >
         <input
+          aria-label={label || "Date"}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              onOpen();
+            }
+          }}
           value={displayValue}
           readOnly
           placeholder={label}

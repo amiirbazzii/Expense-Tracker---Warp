@@ -10,7 +10,7 @@ import type { DashboardFilters } from "@/features/dashboard/components/Dashboard
 const base: DashboardFilters = {
   datePreset: "thisMonth",
   categories: [],
-  forValue: undefined,
+  forValues: undefined,
 };
 
 // Rows "in view" — already narrowed to the selected month and card.
@@ -78,7 +78,7 @@ describe("filter suggestions", () => {
       const { result } = renderHook(() =>
         useDashboardDerivedData("expenses", expenses, income, {
           ...base,
-          forValue,
+          forValues: [forValue],
         }),
       );
 

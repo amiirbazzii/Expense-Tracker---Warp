@@ -89,10 +89,13 @@ export function useDatePickerState(
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsOpen(false);
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setIsOpen(false);
+      }
     };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown, true);
+    return () => document.removeEventListener("keydown", handleKeyDown, true);
   }, [isOpen]);
 
   const open = useCallback(() => {
@@ -108,32 +111,36 @@ export function useDatePickerState(
     setIsOpen(true);
   }, [value, config.calendar, config.locale]);
 
-  const applyStep = useCallback(
-    (date: DateObject, direction: "back" | "forward"): DateObject => {
-      const next = cloneDateObject(date, config.locale);
-      const isBackward = direction === "back";
-
-      if (viewModeRef.current === "day") {
-        isBackward ? next.subtract(1, "month") : next.add(1, "month");
-      } else if (viewModeRef.current === "month") {
-        isBackward ? next.subtract(1, "year") : next.add(1, "year");
-      } else {
-        isBackward ? next.subtract(12, "year") : next.add(12, "year");
-      }
-      return next;
+  // Change the month or year with the day parked on the first. Otherwise
+  // moving from the 31st can produce February 31st and save a March date.
+  const moveCalendar = useCallback(
+    (change: (next: DateObject) => void) => {
+      const move = (date: DateObject) => {
+        const next = cloneDateObject(date, config.locale);
+        next.set("day", 1);
+        change(next);
+        next.set("day", Math.min(date.day, next.month.length));
+        return next;
+      };
+      setCurrentDate(move);
+      setTempDate((prev) => (prev ? move(prev) : null));
     },
     [config.locale],
   );
 
-  const goBack = useCallback(() => {
-    setCurrentDate((prev) => applyStep(prev, "back"));
-    setTempDate((prev) => (prev ? applyStep(prev, "back") : prev));
-  }, [applyStep]);
+  const step = useCallback(
+    (direction: number) => {
+      const mode = viewModeRef.current;
+      moveCalendar((date) => {
+        if (mode === "day") date.add(direction, "month");
+        else date.add(direction * (mode === "year" ? 12 : 1), "year");
+      });
+    },
+    [moveCalendar],
+  );
 
-  const goForward = useCallback(() => {
-    setCurrentDate((prev) => applyStep(prev, "forward"));
-    setTempDate((prev) => (prev ? applyStep(prev, "forward") : prev));
-  }, [applyStep]);
+  const goBack = useCallback(() => step(-1), [step]);
+  const goForward = useCallback(() => step(1), [step]);
 
   const handleCalendarChange = useCallback((dateObject: DateObject | null) => {
     if (!dateObject) return;
@@ -155,52 +162,28 @@ export function useDatePickerState(
 
   const handleMonthYearChange = useCallback(
     (date: DateObject) => {
-      setCurrentDate(cloneDateObject(date, config.locale));
-      setTempDate((prev) => {
-        if (!prev) return prev;
-        const next = cloneDateObject(prev, config.locale);
-        next.set("month", date.month.number);
+      moveCalendar((next) => {
         next.set("year", date.year);
-        return next;
+        next.set("month", date.month.number);
       });
     },
-    [config.locale],
+    [moveCalendar],
   );
 
   const handleMonthSelect = useCallback(
     (monthNumber: number) => {
-      setCurrentDate((prev) => {
-        const next = cloneDateObject(prev, config.locale);
-        next.set("month", monthNumber);
-        return next;
-      });
-      setTempDate((prev) => {
-        if (!prev) return prev;
-        const next = cloneDateObject(prev, config.locale);
-        next.set("month", monthNumber);
-        return next;
-      });
+      moveCalendar((next) => next.set("month", monthNumber));
       setViewMode("day");
     },
-    [config.locale],
+    [moveCalendar],
   );
 
   const handleYearSelect = useCallback(
     (year: number) => {
-      setCurrentDate((prev) => {
-        const next = cloneDateObject(prev, config.locale);
-        next.set("year", year);
-        return next;
-      });
-      setTempDate((prev) => {
-        if (!prev) return prev;
-        const next = cloneDateObject(prev, config.locale);
-        next.set("year", year);
-        return next;
-      });
+      moveCalendar((next) => next.set("year", year));
       setViewMode("month");
     },
-    [config.locale],
+    [moveCalendar],
   );
 
   const handleMapDays = useCallback(

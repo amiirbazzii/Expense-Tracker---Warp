@@ -1,102 +1,164 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { DashboardFilterSheet } from "@/features/dashboard/components/DashboardFilterSheet";
+import { emptyFilters } from "@/features/dashboard/filters";
 
-// Only rendered for the "custom" preset, which these tests do not exercise.
-// Stubbing it keeps the suite off the CustomDatePicker -> SettingsContext ->
-// AuthContext -> localforage import chain, none of which this sheet's own
-// behavior depends on.
+jest.mock("@/contexts/SettingsContext", () => ({ useSettings: () => ({ settings: null }) }));
 jest.mock("@/components/CustomDatePicker", () => ({
-  CustomDatePicker: () => null,
+  CustomDatePicker: ({
+    label,
+    value,
+    onChange,
+  }: {
+    label: string;
+    value: string;
+    onChange: (day: string) => void;
+  }) => (
+    <input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
+  ),
 }));
 
-import {
-  DashboardFilterSheet,
-  type DashboardFilters,
-} from "@/features/dashboard/components/DashboardFilterSheet";
+const today = new Date(2026, 11, 19).getTime();
+const rows = [
+  { title: "Lunch", category: ["Food"], for: "Personal", amount: 20, date: today },
+  { title: "Taxi", category: ["Transport"], for: ["Work"], amount: 70, date: today },
+  {
+    title: "Rent",
+    category: ["Home"],
+    for: ["Family"],
+    amount: 90,
+    date: new Date(2026, 10, 6).getTime(),
+  },
+  { category: ["Failed"], amount: 5, date: today, syncStatus: "failed" },
+  { category: ["Card Transfer"], for: ["Hidden"], amount: 9, date: today },
+];
 
-const initial: DashboardFilters = {
-  datePreset: "thisMonth",
-  categories: [],
-  forValue: undefined,
-};
+function setup(overrides: Partial<React.ComponentProps<typeof DashboardFilterSheet>> = {}) {
+  const props: React.ComponentProps<typeof DashboardFilterSheet> = {
+    open: true,
+    mode: "expenses",
+    calendar: "gregorian",
+    currency: "USD",
+    today,
+    onApply: jest.fn(),
+    onClose: jest.fn(),
+    rows,
+    initial: emptyFilters,
+    ...overrides,
+  };
+  const { rerender } = render(<DashboardFilterSheet {...props} />);
+  return {
+    ...props,
+    user: userEvent.setup(),
+    reopen() {
+      rerender(<DashboardFilterSheet {...props} open={false} />);
+      rerender(<DashboardFilterSheet {...props} />);
+    },
+  };
+}
 
-const setup = (overrides: Partial<React.ComponentProps<typeof DashboardFilterSheet>> = {}) => {
-  const onApply = jest.fn();
-  const onClose = jest.fn();
-  render(
-    <DashboardFilterSheet
-      open
-      onClose={onClose}
-      categoriesSuggestions={["Food", "Transport"]}
-      forSuggestions={["Personal", "Work"]}
-      initial={initial}
-      onApply={onApply}
-      {...overrides}
-    />,
-  );
-  return { onApply, onClose };
-};
+const button = (name: string) => screen.getByRole("button", { name });
 
 describe("DashboardFilterSheet", () => {
-  it("labels both selects so they are reachable by name", () => {
-    setup();
-
-    expect(screen.getByLabelText("Category")).toBeInTheDocument();
-    expect(screen.getByLabelText("For")).toBeInTheDocument();
-  });
-
-  it("hides the For filter when showFor is false", () => {
-    setup({ showFor: false });
-
-    expect(screen.queryByLabelText("For")).not.toBeInTheDocument();
-  });
-
-  it("applies the selected category and closes", async () => {
-    const user = userEvent.setup();
-    const { onApply, onClose } = setup();
-
-    await user.selectOptions(screen.getByLabelText("Category"), "Food");
-    await user.click(screen.getByRole("button", { name: /apply filters/i }));
-
+  it("combines multiple categories and people with search and inclusive amount bounds", async () => {
+    const { user, onApply, onClose } = setup();
+    expect(screen.getByRole("group", { name: /Category/ })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /For/ })).toBeInTheDocument();
+    expect(screen.getByText("2 results")).toBeInTheDocument();
+    expect(screen.queryByText("Failed")).not.toBeInTheDocument();
+    expect(screen.queryByText("Hidden")).not.toBeInTheDocument();
+    for (const name of ["Food", "Transport", "Personal", "Work"]) {
+      await user.click(button(name));
+      expect(button(name)).toHaveAttribute("aria-pressed", "true");
+    }
+    await user.type(screen.getByLabelText("Minimum amount"), "۲۰");
+    await user.type(screen.getByLabelText("Maximum amount"), "70");
+    expect(screen.getByText("$90")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Search transactions"), " taxi ");
+    expect(screen.getByText("1 result")).toBeInTheDocument();
+    expect(screen.getByText("$70")).toBeInTheDocument();
+    await user.click(button("Apply filters"));
     expect(onApply).toHaveBeenCalledWith(
-      expect.objectContaining({ categories: ["Food"], datePreset: "thisMonth" }),
+      expect.objectContaining({
+        datePreset: "thisMonth",
+        categories: ["Food", "Transport"],
+        forValues: ["Personal", "Work"],
+        minAmount: 20,
+        maxAmount: 70,
+        query: "taxi",
+      }),
     );
-    expect(onClose).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("applies the selected for value", async () => {
-    const user = userEvent.setup();
-    const { onApply } = setup();
-
-    await user.selectOptions(screen.getByLabelText("For"), "Work");
-    await user.click(screen.getByRole("button", { name: /apply filters/i }));
-
-    expect(onApply).toHaveBeenCalledWith(
-      expect.objectContaining({ forValue: "Work" }),
-    );
+  it("hides people for income and searches the source and notes", async () => {
+    const { user } = setup({
+      mode: "income",
+      rows: [{ source: "Acme", notes: "Bonus", category: "Pay", amount: 30, date: today }],
+    });
+    expect(screen.queryByText("For")).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Search transactions"), "BONUS");
+    expect(screen.getByText("$30")).toBeInTheDocument();
   });
 
-  it("reset clears the selections without applying or closing", async () => {
-    const user = userEvent.setup();
-    const { onApply, onClose } = setup();
+  it("refreshes suggestions when the draft period changes and retains removable selections", async () => {
+    const { user } = setup();
+    expect(screen.queryByText("Home")).not.toBeInTheDocument();
+    await user.click(button("Food"));
+    await user.click(button("Last month"));
+    expect(button("Last month")).toHaveAttribute("aria-pressed", "true");
+    expect(button("Home")).toBeInTheDocument();
+    expect(screen.queryByText("Transport")).not.toBeInTheDocument();
+    expect(screen.getByText("0 results")).toBeInTheDocument();
+    await user.click(button("Food"));
+    expect(screen.getByText("$90")).toBeInTheDocument();
+  });
 
-    await user.selectOptions(screen.getByLabelText("Category"), "Food");
-    await user.click(screen.getByRole("button", { name: /reset/i }));
-
-    expect(screen.getByLabelText("Category")).toHaveValue("");
+  it("discards uncommitted edits on close and resets every field without applying", async () => {
+    const { user, reopen, onClose, onApply } = setup({
+      initial: {
+        datePreset: "allTime",
+        categories: ["Food", "Transport"],
+        forValues: ["Work"],
+        query: "taxi",
+        maxAmount: 100,
+      },
+    });
+    await user.click(button("Reset"));
+    expect(button("Food")).toHaveAttribute("aria-pressed", "false");
+    expect(button("This month")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Search transactions")).toHaveValue("");
+    expect(screen.getByLabelText("Maximum amount")).toHaveValue("");
     expect(onApply).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+    await user.click(button("Close"));
+    reopen();
+    expect(button("Transport")).toHaveAttribute("aria-pressed", "true");
+    expect(button("Work")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Search transactions")).toHaveValue("taxi");
   });
 
-  it("marks the active time period as pressed", async () => {
-    const user = userEvent.setup();
-    setup();
-
-    const lastMonth = screen.getByRole("button", { name: "Last month" });
-    expect(lastMonth).toHaveAttribute("aria-pressed", "false");
-
-    await user.click(lastMonth);
-
-    expect(lastMonth).toHaveAttribute("aria-pressed", "true");
+  it("blocks reversed amounts and incomplete or reversed dates, then saves the full local day", async () => {
+    const { user, onApply } = setup();
+    await user.type(screen.getByLabelText("Minimum amount"), "80");
+    await user.type(screen.getByLabelText("Maximum amount"), "70");
+    expect(button("Apply filters")).toBeDisabled();
+    await user.clear(screen.getByLabelText("Minimum amount"));
+    await user.click(button("Custom"));
+    const change = (key: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(`Select ${key} date`), { target: { value } });
+    change("start", "2026-12-19");
+    expect(button("Apply filters")).toBeDisabled();
+    change("end", "2026-12-18");
+    expect(button("Apply filters")).toBeDisabled();
+    change("end", "2026-12-19");
+    expect(screen.getByLabelText("Select start date")).toHaveValue("2026-12-19");
+    await user.click(button("Apply filters"));
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        start: today,
+        end: new Date(2026, 11, 19, 23, 59, 59, 999).getTime(),
+      }),
+    );
   });
 });
