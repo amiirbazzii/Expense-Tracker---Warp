@@ -1,5 +1,6 @@
 "use client";
 import { MAX_INPUT } from "../../../convex/aiLimits";
+import AnswerText from "./AnswerText";
 import styles from "./chat.module.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpRight, BotMessageSquare, History, Plus } from "lucide-react";
@@ -257,11 +258,6 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
                   {example}
                 </button>
               ))}
-              <p className="text-xs text-ink-secondary">
-                {persian
-                  ? "هر ساعت ۱۰ سؤال، هر سؤال حداکثر ۵۰۰ حرف. برای تحلیل، متن سؤال و حداکثر ۵ پیام قبلی به OpenRouter فرستاده می‌شه. نتیجهٔ محاسبات برای مدل ارسال نمی‌شه."
-                  : "10 questions per hour · 500 characters each. OpenRouter receives your question and up to 5 previous messages. Calculated totals stay private."}
-              </p>
             </div>
           )}
           {visibleTurns.map((t) => (
@@ -277,12 +273,13 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
                 </div>
                 {t.received ? (
                   <>
-                    <p
-                      dir="auto"
-                      className={`whitespace-pre-line ${styles.arrive}`}
-                    >
-                      {t.answer}
-                    </p>
+                    <div className={styles.arrive}>
+                      {t.pending ? (
+                        <p dir="auto" className="whitespace-pre-line">{t.answer}</p>
+                      ) : (
+                        <AnswerText answer={t.answer} />
+                      )}
+                    </div>
                     {time(t.received)}
                   </>
                 ) : (
