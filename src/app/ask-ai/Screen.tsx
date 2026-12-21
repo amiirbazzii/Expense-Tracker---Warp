@@ -86,8 +86,21 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
       const merged = new Map(local.map((c) => [c.chatId, c]));
       for (const { chatId, turns, updatedAt } of recent ?? []) {
         const old = merged.get(chatId);
-        if (!old || old.updatedAt < updatedAt)
-          merged.set(chatId, { chatId, turns, updatedAt });
+        if (!old || old.updatedAt < updatedAt) {
+          // A sync acknowledgement must not erase the device's last query.
+          const last = old?.turns.at(-1);
+          const saved = turns.at(-1);
+          const keep =
+            last?.selection &&
+            saved?.sent === last.sent &&
+            saved.answer === last.answer &&
+            saved.question === last.question;
+          merged.set(chatId, {
+            chatId,
+            updatedAt,
+            turns: keep ? [...turns.slice(0, -1), last] : turns,
+          });
+        }
       }
       const sorted = [...merged.values()].sort(
         (a, b) => b.updatedAt - a.updatedAt,
@@ -136,10 +149,17 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
         data,
         settings ?? { currency: "USD", calendar: "gregorian" },
       );
+      // Keep just the latest selection locally. Only plain turns sync to Convex.
+      const turn = { question, sent, received: Date.now(), ...result };
+      const synced = [...turns, turn].map(
+        ({ question, answer, sent, received, pending }) => ({
+          question, answer, sent, received, pending,
+        }),
+      );
       const chat: Chat = {
         chatId,
         updatedAt: Date.now(),
-        turns: [...turns, { question, sent, received: Date.now(), ...result }],
+        turns: [...synced.slice(0, -1), turn],
       };
       setActive(chat);
       const next = [chat, ...history.filter((c) => c.chatId !== chat.chatId)];
@@ -148,7 +168,7 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
       void idbReady.then(() => dataStore.setItem(key, next)).catch(() => {
         if (request.current === controller) setError("Could not save on this device.");
       });
-      void save({ token, chatId: chat.chatId, turns: chat.turns }).catch(() => {
+      void save({ token, chatId: chat.chatId, turns: synced }).catch(() => {
         if (request.current === controller) {
           setError(fa ? "گفت‌وگو با سرور همگام نشد." : "Could not sync this chat.");
         }

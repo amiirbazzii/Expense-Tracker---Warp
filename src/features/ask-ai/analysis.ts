@@ -1,11 +1,25 @@
-import type { ExpenseDoc, IncomeDoc } from "@/lib/store/LocalDataStore";
+import type {
+  CardDoc,
+  ExpenseDoc,
+  IncomeDoc,
+} from "@/lib/store/LocalDataStore";
+import {
+  itemize,
+  newestFirst,
+  type Comparison,
+  type Selection,
+} from "./details";
+import type { Settings } from "./answer";
 import { formatCurrency } from "@/lib/formatters";
 import { normalize, type Period, type Periods } from "./periods";
-import type { Filter, Operation, Plan } from "./plan";
+import type { Filter, Operation, Plan, Single } from "./plan";
 
-type Row = ExpenseDoc | IncomeDoc;
-export type Data = { expenses: ExpenseDoc[]; income: IncomeDoc[] };
-type Currency = Parameters<typeof formatCurrency>[1];
+export type Row = ExpenseDoc | IncomeDoc;
+export type Data = {
+  expenses: ExpenseDoc[];
+  income: IncomeDoc[];
+  cards?: CardDoc[];
+};
 type Calculation = Exclude<Plan, { kind: "unsupported" | "clarify" }>;
 
 function select(data: Data, period: Period, filter: Filter) {
@@ -17,6 +31,19 @@ function select(data: Data, period: Period, filter: Filter) {
     if (
       row.date < period.start ||
       row.date >= period.end ||
+      (filter.cardId !== undefined && filter.cardId !== row.cardId) ||
+      filter.bounds?.some(({ comparison, amount }) => {
+        switch (comparison) {
+          case "<":
+            return row.amount >= amount;
+          case "<=":
+            return row.amount > amount;
+          case ">":
+            return row.amount <= amount;
+          case ">=":
+            return row.amount < amount;
+        }
+      }) ||
       row.syncStatus === "failed"
     )
       return false;
@@ -88,12 +115,13 @@ export function analyze(
   plan: Calculation,
   windows: Periods,
   data: Data,
-  currency: Currency,
+  settings: Settings,
   fa: boolean,
+  offset = 0,
 ) {
   const { current, previous } = windows;
   const label = current.label || (fa ? "کل تاریخچه" : "All time");
-  const money = (n: number) => formatCurrency(n, currency);
+  const money = (n: number) => formatCurrency(n, settings.currency);
   const percent = (n: number) => Number(n.toFixed(2)) + (fa ? "٪" : "%");
   const missing = fa ? "تراکنشی پیدا نشد." : "No matching transactions.";
   const noBase = fa
@@ -135,8 +163,25 @@ export function analyze(
       : fa
         ? "درآمد"
         : "income";
-  const scope = (f: Filter) =>
-    [label, f.terms[0], f.person].filter(Boolean).join(" · ");
+  const scope = (f: Single) => {
+    const card =
+      f.cardId && data.cards?.find((c) => c.cardId === f.cardId)?.cardName;
+    const rank = f.ranking;
+    const ranks = fa
+      ? { highest: "گران‌ترین", lowest: "ارزان‌ترین", latest: "آخرین" }
+      : { highest: "Highest", lowest: "Lowest", latest: "Latest" };
+    return [
+      label,
+      f.terms[0],
+      f.person,
+      f.exclude?.length && (fa ? "بدون " : "Excluding ") + f.exclude[0],
+      card && (fa ? "کارت " : "Card ") + card.replace(/\s+/g, " ").slice(0, 80),
+      ...(f.bounds ?? []).map((b) => b.comparison + " " + money(b.amount)),
+      rank && ranks[rank.order] + (rank.count > 1 ? " " + rank.count : ""),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
   const describe = (title: string, rows: Row[]) =>
     title +
     (op === "count" ? "" : " (" + rows.length + ")") +
@@ -230,6 +275,11 @@ export function analyze(
   }
 
   if (plan.kind === "compare") {
+    const selection: Comparison = { windows, groups: plan.groups };
+    const compared = (title: string, ...lines: string[]) => ({
+      ...done(title, ...lines),
+      selection,
+    });
     const results = plan.groups.map((group) => {
       const rows = select(data, current, group);
       const prior = previous ? select(data, previous, group) : [];
@@ -261,7 +311,7 @@ export function analyze(
       return r.label + " · " + before + " → " + after + delta;
     });
     if (results.some((r) => !r.rows.length))
-      return done(
+      return compared(
         title,
         ...lines,
         fa
@@ -271,12 +321,12 @@ export function analyze(
     const ranked = [...results].sort((a, b) => b.value - a.value);
     const [first, second] = ranked;
     if (first.value === second.value)
-      return done(
+      return compared(
         title,
         ...lines,
         fa ? "بیشترین مقدار مشترکه." : "Tied for highest.",
       );
-    return done(
+    return compared(
       title,
       ...lines,
       (previous ? (fa ? "در بازهٔ جدید، " : "Latest period · ") : "") +
@@ -290,17 +340,101 @@ export function analyze(
 
   const rows = select(data, current, plan);
   const title = scope(plan);
-  if (!previous)
-    return done(
-      title,
-      rows.length ? describe(name + " " + type(plan), rows) : missing,
+  const calc = plan.calculation;
+  if (previous && (calc || plan.ranking))
+    return ask(
+      fa
+        ? "برای کدام یک از این دو بازه حساب کنم؟"
+        : "Which of these two periods should I use?",
     );
+  if (calc) {
+    const total = measure(rows, "sum");
+    const calculated = (...lines: string[]) => ({
+      ...done(title, ...lines),
+      selection: { period: current, plan } satisfies Selection,
+    });
+    const whole = { terms: [], person: "", cardId: plan.cardId };
+    const spending =
+      (fa ? "جمع هزینه" : "Total expenses") + " · " + money(total);
+    if (calc.type === "share") {
+      const base = measure(
+        select(data, current, { ...whole, kind: plan.kind }),
+        "sum",
+      );
+      if (!base) return calculated(rows.length ? noBase : missing);
+      return calculated(
+        type(plan) + " · " + money(total),
+        (fa ? "سهم از کل " : "Share of all ") +
+          type(plan) +
+          " · " +
+          percent((100 * total) / base),
+      );
+    }
+    if (calc.type === "budget") {
+      const left = calc.amount - total;
+      return calculated(
+        (fa ? "بودجه" : "Budget") + " · " + money(calc.amount),
+        spending,
+        (left < 0
+          ? fa
+            ? "بیش از بودجه"
+            : "Over budget"
+          : fa
+            ? "ماندهٔ بودجه"
+            : "Remaining budget") +
+          " · " +
+          money(Math.abs(left)),
+      );
+    }
+    const income = measure(
+      select(data, current, { ...whole, kind: "income" }),
+      "sum",
+    );
+    return calculated(
+      (fa ? "جمع درآمد" : "Total income") + " · " + money(income),
+      spending,
+      (fa ? "درآمد پس از هزینه‌ها" : "Income after expenses") +
+        " · " +
+        money(income - total),
+    );
+  }
+  if (!previous) {
+    const selection: Selection = { period: current, plan };
+    // A follow-up on a minimum or maximum refers to the matching item(s) only.
+    let matches = rows;
+    if (plan.ranking) {
+      const { order, count } = plan.ranking;
+      const direction = order === "highest" ? -1 : order === "lowest" ? 1 : 0;
+      matches = rows
+        .sort((a, b) => direction * (a.amount - b.amount) || newestFirst(a, b))
+        .slice(0, count);
+    } else if (plan.details && rows.length && (op === "min" || op === "max")) {
+      const extreme = measure(rows, op);
+      matches = rows.filter((row) => row.amount === extreme);
+    }
+    const summary = done(
+      title,
+      matches.length ? describe(name + " " + type(plan), matches) : missing,
+    );
+    if (!plan.details || !matches.length) return { ...summary, selection };
+    if (!plan.ranking) matches.sort(newestFirst);
+    const page = itemize(
+      matches,
+      summary.answer,
+      settings,
+      data.cards,
+      fa,
+      offset,
+    );
+    if (page.next !== undefined) selection.next = page.next;
+    return { pending: false, answer: page.answer, selection };
+  }
   const prior = select(data, previous, plan);
   const lines = [
     describe(previous.label, prior),
     describe(current.label, rows),
   ];
-  return done(
+  const result = done(
     [name, type(plan), previous.label, title].join(" · "),
     ...lines,
     rows.length && prior.length
@@ -309,4 +443,15 @@ export function analyze(
         ? "برای مقایسه، اطلاعات کافی ندارم."
         : "Insufficient data to compare.",
   );
+  // Only one populated period makes "that expense" unambiguous.
+  if (Boolean(rows.length) !== Boolean(prior.length)) {
+    return {
+      ...result,
+      selection: { period: rows.length ? current : previous, plan },
+    };
+  }
+  return {
+    ...result,
+    selection: { windows, groups: [plan] } satisfies Comparison,
+  };
 }

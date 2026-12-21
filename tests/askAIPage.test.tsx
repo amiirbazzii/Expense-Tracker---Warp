@@ -44,8 +44,9 @@ jest.mock("@/contexts/AuthContext", () => ({
 jest.mock("@/contexts/SettingsContext", () => ({
   useSettings: () => ({ settings: { calendar: "jalali", currency: "IRR" } }),
 }));
+const mockData = { expenses: [] as unknown[], income: [] };
 jest.mock("@/hooks/useLocalData", () => ({
-  useLocalData: () => ({ expenses: [], income: [] }),
+  useLocalData: () => mockData,
 }));
 
 test("chat follows keyboard resize and pan, preserves reading position and releases listeners", () => {
@@ -298,4 +299,45 @@ test("a model clarification can be reopened and answered in the same conversatio
   expect(requests[1].questionId).toBe(requests[0].questionId);
   expect(requests[1].history).toEqual([{role:"user",content:question},{role:"assistant",content:prompt}]);
   expect(mockSave.mock.calls.at(-1)[0].turns.map((t:{pending:boolean})=>t.pending)).toEqual([true,false]);
+});
+
+test("an expense follow-up survives sync and reopening, without sending another model request", async () => {
+  const item = {
+    _id: "expense", _creationTime: 1, title: "تولد", category: ["هدیه"],
+    for: ["رضا"], amount: 1234, date: Date.now(),
+  };
+  mockData.expenses.push(item, { ...item, title: "خرید دیگر", for: ["سارا"] });
+  try {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ status: "success", value: JSON.stringify({
+        kind: "expense", operation: "sum", terms: ["هدیه"], person: "رضا",
+      }) }),
+    });
+    const question = "این ماه چقدر برای رضا هدیه خریدم؟";
+    const view = render(<Page />);
+    const send = (text: string) => {
+      fireEvent.change(screen.getByRole("textbox"), {target:{value:text}});
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    };
+    send(question);
+    await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
+    const {chatId, turns} = mockSave.mock.calls[0][0];
+    expect(turns[0]).not.toHaveProperty("selection");
+    expect(screen.queryByText("تولد")).toBeNull();
+    view.unmount();
+    mockRecent.push({chatId, turns, updatedAt: Date.now()+100});
+    render(<Page />);
+    fireEvent.click(screen.getByRole("button", { name: "Chat history" }));
+    fireEvent.click(await screen.findByText(question));
+    send("چی بوده این هزینه؟");
+    expect(await screen.findByText("تولد")).toBeInTheDocument();
+    expect(screen.getByText("برای رضا")).toBeInTheDocument();
+    expect(screen.queryByText("خرید دیگر")).toBeNull();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockSave.mock.calls[1][0].turns[1]).not.toHaveProperty("selection");
+  } finally {
+    mockRecent.length = 0;
+    mockData.expenses.length = 0;
+  }
 });

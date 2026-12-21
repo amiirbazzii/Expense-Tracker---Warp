@@ -11,6 +11,26 @@ export function normalize(s: string) {
     .trim();
 }
 
+export function digits(text: string) {
+  return text
+    .replace(/[۰-۹٠-٩]/g, (d) => String(d.charCodeAt(0) & 15))
+    .replace(/٫/g, ".");
+}
+
+// Match rolling windows before single-day words such as "including today".
+export const rollingDays =
+  /(?:(\d+)\s*روز (?:اخیر|گذشته|آخر)|(?:last|past) (\d+) days?)(?: با احتساب امروز| including today)?/;
+const months =
+  "فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر دی بهمن اسفند".split(
+    " ",
+  );
+export const persianRange = new RegExp(
+  "از (\\d{1,2}) تا (\\d{1,2}) (" + months.join("|") + ") (1[34]\\d\\d)(?!\\d)",
+);
+
+export const simpleDate =
+  /این ماه|ماه (?:قبل|گذشته|پیش|جاری)|امروز|دیروز|\b(?:(?:this|last|previous) month|today|yesterday)\b/;
+
 export type Period = { start: number; end: number; label: string };
 export type Periods = { current: Period; previous?: Period };
 type Input = Omit<Parameters<Parse>[0], "stage">;
@@ -44,7 +64,8 @@ export async function periods(
   parse: Parse,
   now: Date,
   pair = false,
-): Promise<Periods | null> {
+  fallback?: Periods,
+): Promise<Periods | { reference: "period" | "details" } | null> {
   const fmt = dateFormat(input.calendar);
   const day = moment(now).startOf("day");
   const unit = input.calendar === "jalali" ? "jMonth" : "month";
@@ -52,6 +73,33 @@ export async function periods(
 
   function local(message: string): Periods | null | undefined {
     const text = normalize(message);
+    const explicit = persianRange.exec(digits(text));
+    if (explicit && !/مقایسه|نسبت به/.test(text)) {
+      const [, first, last, month, year] = explicit;
+      const prefix =
+        year + "-" + String(months.indexOf(month) + 1).padStart(2, "0") + "-";
+      const start = prefix + first.padStart(2, "0"),
+        end = prefix + last.padStart(2, "0");
+      const jalali = "jYYYY-jMM-jDD";
+      const from = moment(start, jalali),
+        to = moment(end, jalali);
+      if (
+        start > end ||
+        from.format(jalali) !== start ||
+        to.format(jalali) !== end
+      )
+        return null;
+      return { current: range(from, to.add(1, "day"), fmt) };
+    }
+    const rolling = rollingDays.exec(digits(text));
+    if (rolling && !/مقایسه|نسبت به|\bvs\b|compared/.test(text)) {
+      const n = Number(rolling[1] ?? rolling[2]);
+      if (!Number.isSafeInteger(n) || n < 1 || n > 3660) return null;
+      const end = /بدون امروز|excluding today|تا دیروز/.test(text)
+        ? day
+        : day.clone().add(1, "day");
+      return { current: range(end.clone().subtract(n, "days"), end, fmt) };
+    }
     if (
       /(?:از .+ تا|بین .+ و|from .+ to|between .+ and|تا امروز|تا دیروز|پارسال|سال قبل|last year)/i.test(
         text,
@@ -112,6 +160,7 @@ export async function periods(
   }
   if (latest) return latest;
   if (latest === undefined) {
+    if (fallback && !pending.length) return fallback;
     for (const message of pending.slice().reverse()) {
       const prior = local(message);
       if (prior) return prior;
@@ -119,9 +168,16 @@ export async function periods(
     }
   }
 
-  const result = response.safeParse(
-    JSON.parse(await parse({ ...input, stage: "time" })),
-  );
+  const parsed = JSON.parse(await parse({ ...input, stage: "time" }));
+  // A reference cannot introduce dates. Only the caller can resolve it
+  // against an existing, completed single-period query.
+  if (latest === undefined && !pending.length) {
+    const ref = z
+      .strictObject({ reference: z.enum(["period", "details"]) })
+      .safeParse(parsed);
+    if (ref.success) return ref.data;
+  }
+  const result = response.safeParse(parsed);
   if (!result.success) return null;
   function validate(value: z.infer<typeof quoted>) {
     if (!messages.some((m) => m.includes(value.quote))) return null;

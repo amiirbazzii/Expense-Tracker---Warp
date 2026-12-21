@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalize } from "./periods";
+import { digits, normalize } from "./periods";
 
 const keyword = z
   .string()
@@ -17,7 +17,8 @@ const filter = z.object({
   person: z
     .string()
     .max(100)
-    .regex(/^[^\r\n]*$/),
+    .regex(/^[^\r\n]*$/)
+    .default(""),
 });
 const group = filter.extend({ label: keyword });
 const clarification = z.object({
@@ -29,8 +30,22 @@ const clarification = z.object({
     .max(250)
     .regex(/^[^\n\r]+[?؟]$/),
 });
+const single = filter.extend({
+  operation: operation.default("sum"),
+  details: z.boolean().optional(),
+});
+
+// These constraints are bound to the user's literal request on the device.
+// Never accept a model-supplied amount, row limit or card ID.
+export type Constraints = {
+  cardId?: string;
+  bounds?: { comparison: "<" | ">" | "<=" | ">="; amount: number }[];
+  ranking?: { order: "highest" | "lowest" | "latest"; count: number };
+  calculation?: { type: "share" | "net" } | { type: "budget"; amount: number };
+};
+export type Single = z.infer<typeof single> & Constraints;
 export const planSchema = z.union([
-  filter.extend({ operation }),
+  single,
   z.object({
     kind: z.literal("compare"),
     operation,
@@ -50,8 +65,10 @@ export const planSchema = z.union([
   z.object({ kind: z.literal("unsupported") }),
 ]);
 
-export type Filter = z.infer<typeof filter>;
-export type Plan = z.infer<typeof planSchema>;
+export type Filter = z.infer<typeof filter> &
+  Pick<Constraints, "cardId" | "bounds">;
+export type Plan =
+  Exclude<z.infer<typeof planSchema>, z.infer<typeof single>> | Single;
 export type Operation = z.infer<typeof operation>;
 
 // The scope of ownership costs is a user choice. Keep the suggested set
@@ -134,10 +151,7 @@ export function transportPlan(
 // A hypothetical reduction must come from the user, not a model default.
 export function statedReduction(messages: string[], percent: number) {
   for (const message of messages.slice().reverse()) {
-    const text = normalize(message)
-      .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
-      .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
-      .replace(/٫/g, ".");
+    const text = digits(normalize(message));
     const number =
       text.match(/(\d+(?:\.\d+)?)\s*(?:درصد|٪|%|percent)/) ??
       text.match(/^\s*(\d+(?:\.\d+)?)\s*$/);

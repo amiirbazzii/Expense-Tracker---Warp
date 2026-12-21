@@ -31,7 +31,8 @@ function periodLabel(period: string, fa: boolean, short: boolean) {
 // Saved answers keep the scope on the first line for follow-up questions.
 // Only change its presentation, including for conversations already in history.
 function AnswerText({ answer }: { answer: string }) {
-  const [scope, ...lines] = answer.split("\n");
+  const [summary, ...items] = answer.split("\n\n");
+  const [scope, ...lines] = summary.split("\n");
   const parts = scope.split(" · ");
   const dates = parts.filter((part) => range.test(part));
   if (
@@ -89,11 +90,43 @@ function AnswerText({ answer }: { answer: string }) {
             ? "در هیچ‌کدام از این دو بازه تراکنشی پیدا نشد."
             : "No matching transactions in either period."}
         </p>
-      ) : (
+      ) : items.length === 1 && / \(1\) · /.test(lines[0]) ? null : (
         lines.map((line, index) => (
           <ResultLine key={index} line={line} fa={fa} />
         ))
       )}
+      {items.map((item, index) => {
+        const [title, info] = item.split("\n");
+        const split = title.lastIndexOf(" · ");
+        if (!info || split < 0)
+          return (
+            <p
+              key={index}
+              className="whitespace-pre-line text-[13px] text-ink-secondary"
+            >
+              {item}
+            </p>
+          );
+        return (
+          <div key={index} className="pt-1">
+            <p>
+              <bdi>{title.slice(0, split)}</bdi>
+              {" · "}
+              <strong className="font-semibold">
+                <bdi dir="ltr">{title.slice(split + 3)}</bdi>
+              </strong>
+            </p>
+            <p className="text-[13px] leading-5 text-ink-secondary">
+              {info.split(" · ").map((part, i) => (
+                <span key={i}>
+                  {i > 0 && " · "}
+                  <bdi>{part}</bdi>
+                </span>
+              ))}
+            </p>
+          </div>
+        );
+      })}
     </div>
   );
 }
