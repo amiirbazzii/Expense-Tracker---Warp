@@ -64,7 +64,7 @@ describe("filter suggestions", () => {
           "expenses",
           expenses,
           income,
-          { ...base, categories: [category] },
+          { expenses: { ...base, categories: [category] }, income: base },
         ),
       );
 
@@ -77,8 +77,8 @@ describe("filter suggestions", () => {
     for (const forValue of getExpenseForValues(expenses)) {
       const { result } = renderHook(() =>
         useDashboardDerivedData("expenses", expenses, income, {
-          ...base,
-          forValues: [forValue],
+          expenses: { ...base, forValues: [forValue] },
+          income: base,
         }),
       );
 
@@ -90,8 +90,8 @@ describe("filter suggestions", () => {
     for (const category of getIncomeCategoryNames(income)) {
       const { result } = renderHook(() =>
         useDashboardDerivedData("income", expenses, income, {
-          ...base,
-          categories: [category],
+          expenses: base,
+          income: { ...base, categories: [category] },
         }),
       );
 

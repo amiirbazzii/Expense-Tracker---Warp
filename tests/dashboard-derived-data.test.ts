@@ -21,9 +21,12 @@ const income = [
   { _id: "i3", amount: 300, category: "Card Transfer", date: 3 },
 ];
 
+const unfiltered = { expenses: baseFilters, income: baseFilters };
+
 const derive = (filters: DashboardFilters, mode: "expenses" | "income" = "expenses") =>
-  renderHook(() => useDashboardDerivedData(mode, expenses, income, filters)).result
-    .current;
+  renderHook(() =>
+    useDashboardDerivedData(mode, expenses, income, { ...unfiltered, [mode]: filters }),
+  ).result.current;
 
 describe("useDashboardDerivedData", () => {
   it("excludes Card Transfer from the rows it returns", () => {
@@ -93,11 +96,16 @@ describe("rejected rows", () => {
       ...expenses,
       { _id: "e5", amount: 1000, category: ["Food"], date: 5, for: "Personal", syncStatus: "failed" },
     ];
-    const r = renderHook(() => useDashboardDerivedData("expenses", withFailed as any, income as any, baseFilters)).result.current;
+    const r = renderHook(() =>
+      useDashboardDerivedData("expenses", withFailed, income, unfiltered),
+    ).result.current;
     expect(r.totalForMode).toBe(60);
     expect(r.categoryTotalsForMode).toEqual({ Food: 30, Transport: 30 });
-    expect(r.filteredExpensesForMode.map((e: any) => e._id)).toEqual(["e1", "e2", "e3"]);
-    const inc = renderHook(() => useDashboardDerivedData("income", expenses as any, [...income, { _id: "i4", amount: 999, category: "Salary", date: 4, syncStatus: "failed" }] as any, baseFilters)).result.current;
+    expect(r.filteredExpensesForMode.map((e) => e._id)).toEqual(["e1", "e2", "e3"]);
+    const failedIncome = { _id: "i4", amount: 999, category: "Salary", date: 4, syncStatus: "failed" };
+    const inc = renderHook(() =>
+      useDashboardDerivedData("income", expenses, [...income, failedIncome], unfiltered),
+    ).result.current;
     expect(inc.totalForMode).toBe(300);
   });
 });
@@ -110,8 +118,11 @@ it("counts multi-tag rows once, applies multiple people and only totals selected
     { title: "Tea", amount: 10, date: 1, category: ["Food"], for: "Ali" },
   ];
   const { result } = renderHook(() => useDashboardDerivedData("expenses", rows, [], {
-    ...baseFilters, categories: ["Food", "Gifts"], forValues: ["Ali", "Mary"],
-    minAmount: 10, maxAmount: 20, query: "کیک",
+    expenses: {
+      ...baseFilters, categories: ["Food", "Gifts"], forValues: ["Ali", "Mary"],
+      minAmount: 10, maxAmount: 20, query: "کیک",
+    },
+    income: baseFilters,
   }));
   expect(result.current.totalForMode).toBe(30);
   expect(result.current.categoryTotalsForMode).toEqual({ Food: 10, Gifts: 20 });

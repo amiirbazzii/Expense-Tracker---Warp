@@ -12,25 +12,41 @@ import {
 } from "@/features/dashboard/filters";
 import { useToday } from "./useCalendarMonth";
 
+type TabSelection = Pick<DashboardFilters, "categories" | "forValues">;
+type SharedFilters = Omit<DashboardFilters, keyof TabSelection>;
+
 export function useDashboardFilters(calendar: Calendar = "gregorian") {
   const today = useToday();
-  const [mode, setModeState] = useState<Mode>("expenses");
+  const [mode, setMode] = useState<Mode>("expenses");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [filters, setFilters] = useState<DashboardFilters>(emptyFilters);
+  const [shared, setShared] = useState<SharedFilters>({ datePreset: emptyFilters.datePreset });
+  const [selections, setSelections] = useState<Record<Mode, TabSelection>>({
+    expenses: { categories: [] },
+    income: { categories: [] },
+  });
 
-  function setMode(next: Mode) {
-    if (next === mode) return;
-    setModeState(next);
-    setFilters((prev) => ({ ...prev, categories: [], forValues: undefined }));
+  // Date, amount and search apply to both totals. Categories belong to their
+  // own tab even when a name (e.g. Investment) exists in both.
+  function setFilters({ categories, forValues, ...common }: DashboardFilters) {
+    setShared(common);
+    setSelections((prev) => ({
+      ...prev,
+      [mode]: mode === "expenses" ? { categories, forValues } : { categories },
+    }));
   }
 
-  const range = useMemo(() => filterRange(filters, calendar, today), [filters, calendar, today]);
+  const filtersByMode = useMemo(() => ({
+    expenses: { ...shared, ...selections.expenses },
+    income: { ...shared, ...selections.income },
+  }), [shared, selections]);
+  const filters = filtersByMode[mode];
+  const range = useMemo(() => filterRange(shared, calendar, today), [shared, calendar, today]);
   const activeCount = filterCount(filters);
 
   function changeMonth(offset: number) {
     const next = calendarMonth(range.start, calendar, offset);
     const current = today >= next.start && today <= next.end;
-    setFilters((prev) => ({
+    setShared((prev) => ({
       ...prev,
       datePreset: current ? "thisMonth" : "month",
       start: current ? undefined : next.start,
@@ -42,6 +58,7 @@ export function useDashboardFilters(calendar: Calendar = "gregorian") {
     mode,
     setMode,
     filters,
+    filtersByMode,
     filtersOpen,
     setFiltersOpen,
     setFilters,

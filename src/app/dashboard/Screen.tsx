@@ -10,7 +10,7 @@ import { periods } from "@/features/dashboard/filters";
 import { BottomNav } from "@/components/BottomNav";
 import AppHeader from "@/components/AppHeader";
 import { SlidersHorizontal, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { DateFilterHeader } from "@/components/DateFilterHeader";
 import { CardFilter } from "../../features/dashboard/components/CardFilter";
@@ -33,10 +33,12 @@ export default function DashboardPage() {
   const { settings } = useSettings();
   const calendar = settings?.calendar ?? "gregorian";
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const filterButton = useRef<HTMLButtonElement>(null);
   const {
     mode,
     setMode,
     filters,
+    filtersByMode,
     filtersOpen,
     setFiltersOpen,
     setFilters,
@@ -70,16 +72,21 @@ export default function DashboardPage() {
     totalForMode,
     filteredExpensesForMode,
     filteredIncomeForMode,
-  } = useDashboardDerivedData(mode, expenses, income, filters);
+  } = useDashboardDerivedData(mode, expenses, income, filtersByMode);
 
   const cardMap = useMemo(
     () => Object.fromEntries(cards.map((card) => [card.cardId, card.cardName])),
     [cards],
   );
 
+  function closeFilters() {
+    setFiltersOpen(false);
+    requestAnimationFrame(() => filterButton.current?.focus({ preventScroll: true }));
+  }
+
   return (
     <>
-      <div className="min-h-screen bg-surface-page">
+      <div className="min-h-screen bg-surface-page" inert={filtersOpen}>
         <AppHeader
           right={
             <Button variant="secondary" size="small" onClick={() => navigate("/ask-ai")}>
@@ -133,6 +140,7 @@ export default function DashboardPage() {
               leadingSlot={
                 <div className="flex items-center gap-1">
                   <button
+                    ref={filterButton}
                     type="button"
                     aria-expanded={filtersOpen}
                     onClick={() => setFiltersOpen(true)}
@@ -162,6 +170,10 @@ export default function DashboardPage() {
               mode={mode}
               totalExpenses={totalExpenses}
               totalIncome={totalIncome}
+              expensesFiltered={Boolean(
+                filtersByMode.expenses.categories.length || filtersByMode.expenses.forValues?.length,
+              )}
+              incomeFiltered={filtersByMode.income.categories.length > 0}
               onChange={setMode}
             />
 
@@ -206,19 +218,19 @@ export default function DashboardPage() {
         </div>
 
         <BottomNav />
-
-        <DashboardFilterSheet
-          open={filtersOpen}
-          onClose={() => setFiltersOpen(false)}
-          mode={mode}
-          rows={mode === "expenses" ? cardExpenses : cardIncome}
-          calendar={calendar}
-          currency={settings?.currency ?? "USD"}
-          today={today}
-          initial={filters}
-          onApply={setFilters}
-        />
       </div>
+
+      <DashboardFilterSheet
+        open={filtersOpen}
+        onClose={closeFilters}
+        mode={mode}
+        rows={mode === "expenses" ? cardExpenses : cardIncome}
+        calendar={calendar}
+        currency={settings?.currency ?? "USD"}
+        today={today}
+        initial={filters}
+        onApply={setFilters}
+      />
     </>
   );
 }

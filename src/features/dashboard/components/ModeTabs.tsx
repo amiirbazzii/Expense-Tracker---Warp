@@ -2,6 +2,7 @@
 
 import React from "react";
 import { motion } from "framer-motion";
+import { SlidersHorizontal } from "lucide-react";
 import { useSettings } from "@/contexts/SettingsContext";
 import { formatCurrency } from "@/lib/formatters";
 
@@ -11,11 +12,21 @@ interface ModeTabsProps {
   mode: ModeType;
   totalExpenses?: number;
   totalIncome?: number;
+  expensesFiltered: boolean;
+  incomeFiltered: boolean;
   onChange: (mode: ModeType) => void;
   className?: string;
 }
 
-export function ModeTabs({ mode, totalExpenses = 0, totalIncome = 0, onChange, className = "" }: ModeTabsProps) {
+export function ModeTabs({
+  mode,
+  totalExpenses = 0,
+  totalIncome = 0,
+  expensesFiltered,
+  incomeFiltered,
+  onChange,
+  className = "",
+}: ModeTabsProps) {
   const { settings } = useSettings();
 
   const fmt = (val: number) => (settings ? formatCurrency(val, settings.currency) : val.toLocaleString());
@@ -28,12 +39,14 @@ export function ModeTabs({ mode, totalExpenses = 0, totalIncome = 0, onChange, c
           type="button"
           onClick={() => onChange("expenses")}
           className="relative py-3 text-center"
-          aria-pressed={mode === "expenses"}
           aria-selected={mode === "expenses"}
           role="tab"
         >
           <div className="relative mx-auto flex w-[120px] flex-col items-center">
-            <div className="text-[14px] text-ink-secondary">Expenses</div>
+            <div className="flex items-center justify-center gap-1 text-[14px] text-ink-secondary">
+              Expenses
+              {expensesFiltered && <SlidersHorizontal size={13} role="img" aria-label="Filtered" />}
+            </div>
             <div className="text-[16px] font-medium text-ink-primary tracking-tight">
               {fmt(totalExpenses)}
             </div>
@@ -47,12 +60,14 @@ export function ModeTabs({ mode, totalExpenses = 0, totalIncome = 0, onChange, c
         <button
           type="button"
           onClick={() => onChange("income")}
-          aria-pressed={mode === "income"}
           aria-selected={mode === "income"}
           role="tab"
         >
           <div className="relative mx-auto flex w-[120px] flex-col items-center">
-            <div className="text-[14px] text-ink-secondary">Income</div>
+            <div className="flex items-center justify-center gap-1 text-[14px] text-ink-secondary">
+              Income
+              {incomeFiltered && <SlidersHorizontal size={13} role="img" aria-label="Filtered" />}
+            </div>
             <div className="text-[16px] font-medium text-ink-primary tracking-tight">{fmt(totalIncome)}</div>
           </div>
         </button>

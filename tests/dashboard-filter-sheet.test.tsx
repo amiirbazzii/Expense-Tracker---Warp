@@ -138,6 +138,29 @@ describe("DashboardFilterSheet", () => {
     expect(screen.getByLabelText("Search transactions")).toHaveValue("taxi");
   });
 
+  it("keeps custom dates separate from the month reached with the report arrows", async () => {
+    const { user, onApply } = setup({
+      initial: { datePreset: "month", start: new Date(2026, 10, 1).getTime(), categories: [] },
+    });
+    await user.click(button("Custom"));
+    const start = () => screen.getByLabelText("Select start date");
+    const end = () => screen.getByLabelText("Select end date");
+    expect(start()).toHaveValue("");
+    fireEvent.change(start(), { target: { value: "2026-12-18" } });
+    fireEvent.change(end(), { target: { value: "2026-12-19" } });
+    await user.click(button("November 2026"));
+    expect(screen.getByText("$90")).toBeInTheDocument();
+    await user.click(button("Custom"));
+    expect(start()).toHaveValue("2026-12-18");
+    expect(end()).toHaveValue("2026-12-19");
+    await user.click(button("Apply filters"));
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({
+      datePreset: "custom",
+      start: new Date(2026, 11, 18).getTime(),
+      end: new Date(2026, 11, 20).getTime() - 1,
+    }));
+  });
+
   it("blocks reversed amounts and incomplete or reversed dates, then saves the full local day", async () => {
     const { user, onApply } = setup();
     await user.type(screen.getByLabelText("Minimum amount"), "80");

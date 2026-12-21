@@ -9,11 +9,7 @@ describe("useDashboardFilters", () => {
     expect(result.current.hasActiveFilters).toBe(false);
   });
 
-  // The bug this guards: expense category names come from the categories
-  // table and income ones from the income rows, so the two sets are disjoint.
-  // Carrying a selection across a mode switch filtered the newly active tab
-  // down to nothing while the tab just left still showed its unfiltered total.
-  it("drops the category filter when the mode changes", () => {
+  it("keeps categories and people on their own tab when switching modes", () => {
     const { result } = renderHook(() => useDashboardFilters());
 
     act(() => {
@@ -30,6 +26,34 @@ describe("useDashboardFilters", () => {
     expect(result.current.mode).toBe("income");
     expect(result.current.filters.categories).toEqual([]);
     expect(result.current.filters.forValues).toBeUndefined();
+    expect(result.current.activeCount).toBe(0);
+
+    act(() => result.current.setFilters({ datePreset: "thisMonth", categories: ["Salary"] }));
+    act(() => result.current.setMode("expenses"));
+    expect(result.current.filters.categories).toEqual(["Groceries"]);
+    expect(result.current.filters.forValues).toEqual(["Personal"]);
+    expect(result.current.activeCount).toBe(2);
+
+    act(() => result.current.setMode("income"));
+    expect(result.current.filters.categories).toEqual(["Salary"]);
+    expect(result.current.activeCount).toBe(1);
+  });
+
+  it("shares dates, search and inclusive amount bounds when applying or navigating months", () => {
+    const { result } = renderHook(() => useDashboardFilters());
+    const common = { query: "bonus", minAmount: 0, maxAmount: 100 };
+    act(() => result.current.setFilters({
+      ...common, datePreset: "lastMonth", categories: ["Food"], forValues: ["Work"],
+    }));
+    act(() => result.current.setMode("income"));
+    expect(result.current.filters).toEqual({ ...common, datePreset: "lastMonth", categories: [] });
+    act(() => result.current.setFilters({ ...result.current.filters, categories: ["Salary"] }));
+    act(() => result.current.changeMonth(-1));
+    const { expenses, income } = result.current.filtersByMode;
+    expect(income).toMatchObject({ ...common, datePreset: "month", categories: ["Salary"] });
+    expect(expenses).toMatchObject({
+      ...common, datePreset: "month", start: income.start, categories: ["Food"], forValues: ["Work"],
+    });
   });
 
   it("keeps the date range across a mode change", () => {
@@ -61,7 +85,7 @@ describe("useDashboardFilters", () => {
     expect(result.current.filters.categories).toEqual(["Groceries"]);
   });
 
-  it("clearFilters resets everything", () => {
+  it("clearFilters resets the active tab and shared fields", () => {
     const { result } = renderHook(() => useDashboardFilters());
 
     act(() => {

@@ -123,10 +123,15 @@ function FilterEditor({
   onApply,
   onClose,
 }: DashboardFilterSheetProps & { formId: string }) {
-  const [draft, setDraft] = useState(initial);
+  // The month reached with the arrows has a fixed start. Reserve the draft
+  // dates for Custom so visiting that month doesn't overwrite a chosen day.
+  const [draft, setDraft] = useState(() =>
+    initial.datePreset === "month" ? { ...initial, start: undefined } : initial,
+  );
   const [min, setMin] = useState(initial.minAmount?.toString() ?? "");
   const [max, setMax] = useState(initial.maxAmount?.toString() ?? "");
-  const { datePreset, start, end } = draft;
+  const { datePreset, end } = draft;
+  const start = datePreset === "month" ? initial.start : draft.start;
   const custom = datePreset === "custom";
   const filters: DashboardFilters = {
     datePreset,
@@ -164,11 +169,7 @@ function FilterEditor({
   const total = matches.reduce((sum, row) => sum + row.amount, 0);
 
   function choosePeriod(preset: DatePreset) {
-    setDraft({
-      ...draft,
-      datePreset: preset,
-      start: preset === "month" ? initial.start : datePreset === "month" ? undefined : start,
-    });
+    setDraft({ ...draft, datePreset: preset });
   }
 
   return (

@@ -8,15 +8,21 @@ export function useDashboardDerivedData<E extends ExpenseLike, I extends IncomeL
   mode: Mode,
   expenses: E[],
   income: I[],
-  filters: DashboardFilters,
+  filtersByMode: Record<Mode, DashboardFilters>,
 ) {
+  const { filteredExpenses, filteredIncome, totalExpenses, totalIncome } = useMemo(() => {
+    const filteredExpenses = filterRows(expenses, filtersByMode.expenses);
+    const filteredIncome = filterRows(income, filtersByMode.income);
+    return {
+      filteredExpenses,
+      filteredIncome,
+      totalExpenses: filteredExpenses.reduce((sum, row) => sum + row.amount, 0),
+      totalIncome: filteredIncome.reduce((sum, row) => sum + row.amount, 0),
+    };
+  }, [expenses, income, filtersByMode]);
+
+  const { categories } = filtersByMode[mode];
   return useMemo(() => {
-    // The inactive tab displays the total it will have when selected.
-    const shared = { ...filters, categories: [], forValues: undefined };
-    const filteredExpenses = filterRows(expenses, mode === "expenses" ? filters : shared);
-    const filteredIncome = filterRows(income, mode === "income" ? filters : shared);
-    const totalExpenses = filteredExpenses.reduce((sum, row) => sum + row.amount, 0);
-    const totalIncome = filteredIncome.reduce((sum, row) => sum + row.amount, 0);
     const categoryTotals: Record<string, number> = Object.create(null);
     const dailyTotals: Record<string, number> = Object.create(null);
     const list = mode === "expenses" ? filteredExpenses : filteredIncome;
@@ -26,7 +32,7 @@ export function useDashboardDerivedData<E extends ExpenseLike, I extends IncomeL
       dailyTotals[day] = (dailyTotals[day] ?? 0) + row.amount;
       const names = Array.isArray(row.category) ? row.category : [row.category];
       for (const name of new Set(names)) {
-        if (filters.categories.length && !filters.categories.includes(name)) continue;
+        if (categories.length && !categories.includes(name)) continue;
         categoryTotals[name] = (categoryTotals[name] ?? 0) + row.amount;
       }
     }
@@ -40,5 +46,5 @@ export function useDashboardDerivedData<E extends ExpenseLike, I extends IncomeL
       filteredExpensesForMode: mode === "expenses" ? filteredExpenses : [],
       filteredIncomeForMode: mode === "income" ? filteredIncome : [],
     };
-  }, [mode, expenses, income, filters]);
+  }, [mode, filteredExpenses, filteredIncome, totalExpenses, totalIncome, categories]);
 }

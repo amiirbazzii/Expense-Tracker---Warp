@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, animate, useMotionValue } from "framer-motion";
 import { useSettings } from "@/contexts/SettingsContext";
 import { formatCurrency } from "@/lib/formatters";
@@ -15,29 +15,17 @@ interface CategoryBreakdownChartProps {
 export function CategoryBreakdownChart({ categoryTotals, transactionTotal, title }: CategoryBreakdownChartProps) {
   const { settings } = useSettings();
 
-  // Guard clauses
-  if (!categoryTotals || Object.keys(categoryTotals).length === 0) return null;
-
-  // Filter out categories we don't want to visualize
-  const filtered = useMemo(
-    () => Object.fromEntries(Object.entries(categoryTotals).filter(([c]) => c !== "Card Transfer")),
-    [categoryTotals]
-  );
-  const entries = Object.entries(filtered);
-  if (entries.length === 0) return null;
-
-
-  // Prepare legend data sorted by highest expenses and with consistent color mapping
   const allLegend = useMemo(() => {
-    // Sort entries by value (highest first)
-    const sortedEntries = [...entries].sort((a, b) => b[1] - a[1]);
+    const sortedEntries = Object.entries(categoryTotals)
+      .filter(([label]) => label !== "Card Transfer")
+      .sort((a, b) => b[1] - a[1]);
 
     return sortedEntries.map(([label, value], i) => ({
       label,
       value,
       color: CHART_COLORS[i % CHART_COLORS.length],
     }));
-  }, [entries]);
+  }, [categoryTotals]);
 
   // SVG sizing
   const width = 640; // logical SVG width
@@ -56,18 +44,15 @@ export function CategoryBreakdownChart({ categoryTotals, transactionTotal, title
   // Capsule path definition (rounded rectangle)
   const d = `M ${x + rx},${y} H ${x + w - rx} A ${rx},${rx} 0 0 1 ${x + w},${y + rx} V ${y + h - rx} A ${rx},${rx} 0 0 1 ${x + w - rx},${y + h} H ${x + rx} A ${rx},${rx} 0 0 1 ${x},${y + h - rx} V ${y + rx} A ${rx},${rx} 0 0 1 ${x + rx},${y} Z`;
 
-  const pathRef = useRef<SVGPathElement>(null);
   const [pathLength, setPathLength] = useState(0);
+  const measurePath = useCallback((path: SVGPathElement | null) => {
+    if (path) setPathLength(path.getTotalLength());
+  }, []);
 
-  useEffect(() => {
-    if (pathRef.current) {
-      setPathLength(pathRef.current.getTotalLength());
-    }
-  }, [d]);
-
-  // Selection state for click-to-focus behavior
-  const [selection, setSelected] = useState<string | null>(null);
-  const selected = selection && Object.hasOwn(filtered, selection) ? selection : null;
+  // A temporary focus belongs to this breakdown only. The same label can
+  // also appear in another tab, period or filtered set of transactions.
+  const [selection, setSelected] = useState<{ label: string; totals: typeof categoryTotals } | null>(null);
+  const selected = selection?.totals === categoryTotals ? selection.label : null;
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleLegendClick = (label: string) => {
@@ -78,7 +63,7 @@ export function CategoryBreakdownChart({ categoryTotals, transactionTotal, title
     if (selected === label) {
       setSelected(null);
     } else {
-      setSelected(label);
+      setSelected({ label, totals: categoryTotals });
       // Auto-deselect after 5 seconds
       resetTimerRef.current = setTimeout(() => setSelected(null), 5000);
     }
@@ -129,7 +114,7 @@ export function CategoryBreakdownChart({ categoryTotals, transactionTotal, title
       unsub();
       progress.set(0);
     };
-  }, [pathLength, enabledTotal, enabledLegend.length]);
+  }, [progress, pathLength, enabledTotal, enabledLegend.length]);
 
   const handleSegmentClick = (label: string) => {
     handleLegendClick(label);
@@ -138,6 +123,8 @@ export function CategoryBreakdownChart({ categoryTotals, transactionTotal, title
   useEffect(() => () => {
     if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
   }, []);
+
+  if (!allLegend.length) return null;
 
   const centerTitle = selected ? `Total ${selected}` : (title ?? "Total");
   // A transaction tagged with two categories contributes to both segments,
@@ -158,7 +145,7 @@ export function CategoryBreakdownChart({ categoryTotals, transactionTotal, title
           className="w-full h-[120px]"
         >
           {/* Invisible base path to measure length */}
-          <path ref={pathRef} d={d} fill="none" stroke="transparent" strokeWidth={strokeWidth} />
+          <path ref={measurePath} d={d} fill="none" stroke="transparent" strokeWidth={strokeWidth} />
 
           {/* Background track */}
           <path d={d} fill="none" stroke="var(--border-subtle)" strokeWidth={strokeWidth} />
