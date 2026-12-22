@@ -88,6 +88,8 @@ export default function LoansPage() {
           loan !== null,
       )
       .sort((a, b) => {
+        const dayDifference = a.monthlyPaymentDay - b.monthlyPaymentDay;
+        if (dayDifference !== 0) return dayDifference;
         if (a.isInstallmentPaid === b.isInstallmentPaid) return 0;
         return a.isInstallmentPaid ? 1 : -1;
       });
