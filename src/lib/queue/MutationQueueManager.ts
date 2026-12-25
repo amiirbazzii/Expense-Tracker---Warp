@@ -69,7 +69,7 @@ export class MutationQueueManager {
    * A UUIDv4 idempotency key is assigned automatically via `crypto.randomUUID()`.
    * The caller only provides the `action` (Convex route) and `payload`.
    */
-  async enqueue(action: string, payload: any): Promise<PendingMutation> {
+  async enqueue(action: string, payload: unknown): Promise<PendingMutation> {
     const mutation: PendingMutation = {
       id: crypto.randomUUID(),
       action,

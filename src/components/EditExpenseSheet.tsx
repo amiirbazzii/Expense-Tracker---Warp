@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ExpenseFormFields } from "@/components/expenses/ExpenseFormFields";
 import { useExpenseForm } from "@/hooks/useExpenseForm";
@@ -35,8 +36,9 @@ export function EditExpenseSheet({ expenseId, open, onClose, onSuccess }: EditEx
 function ExpenseEditor({ id, onSaved }: { id: string; onSaved: () => void }) {
   const { expenses, categories, forValues, cards } = useLocalData();
   const record = expenses.find((row) => row._id === id);
-  const { form, setField, handleDateChange, handleSubmit, isSubmitting } = useExpenseForm({
-    existingExpense: record,
+  const cardOptions = useMemo(() => cards.map(card => ({ _id: card.cardId, name: card.cardName })), [cards]);
+  const { form, setField, handleDateChange, handleSubmit, isSubmitting, refund, link } = useExpenseForm({
+    existingExpense: record, purchases: expenses, cards: cardOptions,
     expenseId: id,
     onSuccess: onSaved,
   });
@@ -82,12 +84,13 @@ function ExpenseEditor({ id, onSaved }: { id: string; onSaved: () => void }) {
       onDateChange={handleDateChange}
       onSubmit={handleSubmit}
       isSubmitting={isSubmitting}
-      activeCards={cards.map((card) => ({ _id: card.cardId, name: card.cardName }))}
+      activeCards={cardOptions}
+      link={link}
       catSuggestions={fetchCategorySuggestions}
       createCategory={handleCreateCategory}
       forSuggestions={fetchForSuggestions}
       createForValue={handleCreateForValue}
-      submitLabel="Update Expense"
+      submitLabel={refund ? "Update Refund" : "Update Expense"}
     />
   );
 }

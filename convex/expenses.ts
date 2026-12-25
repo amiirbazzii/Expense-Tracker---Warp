@@ -1,14 +1,16 @@
 import moment from "jalali-moment";
 import { idempotentMutation } from "./idempotency";
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { linkProblem, unlinkFirst } from "./refundRules";
+import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { ConvexError } from "convex/values";
 
 // Helper function to get user by token
-async function getUserByToken(ctx: any, token: string) {
+async function getUserByToken(ctx: QueryCtx, token: string) {
   const user = await ctx.db
     .query("users")
-    .withIndex("by_token", (q: any) => q.eq("tokenIdentifier", token))
+    .withIndex("by_token", (q) => q.eq("tokenIdentifier", token))
     .first();
 
   if (!user) {
@@ -21,7 +23,7 @@ async function getUserByToken(ctx: any, token: string) {
 // A `v.id("cards")` argument only proves the ID is well-formed, not that the
 // caller owns the card. Without this check a user can attach their records to
 // another user's card and corrupt that user's computed balances.
-async function assertCardOwned(ctx: any, cardId: any, userId: any) {
+async function assertCardOwned(ctx: QueryCtx, cardId: Id<"cards"> | undefined, userId: Id<"users">) {
   if (cardId === undefined) return;
 
   const card = await ctx.db.get(cardId);
@@ -30,16 +32,70 @@ async function assertCardOwned(ctx: any, cardId: any, userId: any) {
   }
 }
 
-function assertValidAmount(amount: number) {
+function ledgerAmount({ amount, refund, cardId, category }: {
+  amount: number;
+  refund?: true;
+  cardId?: string;
+  category: string[];
+}) {
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new ConvexError("Amount must be a positive number");
   }
+  if (refund && (!cardId || !category.some(name => name.trim()) || category.includes("Card Transfer"))) {
+    throw new ConvexError("A refund requires a destination card and an expense category.");
+  }
+  return refund ? -amount : amount;
+}
+
+function refundsOf(ctx: MutationCtx, id: Id<"expenses">) {
+  return ctx.db.query("expenses").withIndex("by_originalExpenseId", q => q.eq("originalExpenseId", id));
+}
+
+// Read only this purchase's refunds. Convex serializes concurrent changes
+// against the same index range, including two refunds from different phones.
+async function linkedFields(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  args: Pick<Doc<"expenses">, "category" | "for" | "date"> & {
+    originalExpenseId?: Id<"expenses"> | null;
+  },
+  amount: number,
+  current?: Doc<"expenses">,
+) {
+  // Older clients omit the field. An explicit null unlinks an existing credit.
+  const id = args.originalExpenseId === undefined ? current?.originalExpenseId : args.originalExpenseId;
+  if (id && amount >= 0) throw new ConvexError("Only refunds can link to purchases.");
+  const purchaseId = id ?? (amount > 0 ? current?._id : undefined);
+  const purchase = id ? await ctx.db.get(id) : undefined;
+  if (id && (!purchase || purchase.userId !== userId || id === current?._id)) {
+    throw new ConvexError("Purchase not found or not authorized.");
+  }
+  if (purchaseId) {
+    let refunded = id ? -amount : 0;
+    let earliest = id ? args.date : Infinity;
+    for await (const refund of refundsOf(ctx, purchaseId)) {
+      if (refund._id === current?._id) continue;
+      refunded -= refund.amount;
+      earliest = Math.min(earliest, refund.date);
+    }
+    if (refunded > 0) {
+      const problem = linkProblem(purchase ?? { amount, category: args.category, date: args.date, loanId: current?.loanId }, refunded, earliest);
+      if (problem) throw new ConvexError(problem);
+    }
+  }
+  return {
+    originalExpenseId: id ?? undefined,
+    category: purchase?.category ?? args.category,
+    for: purchase?.for ?? args.for,
+  };
 }
 
 export const createExpense = idempotentMutation({
   args: {
     token: v.string(),
     amount: v.number(),
+    refund: v.optional(v.literal(true)),
+    originalExpenseId: v.optional(v.union(v.id("expenses"), v.null())),
     title: v.string(),
     category: v.array(v.string()),
     for: v.array(v.string()),
@@ -48,14 +104,14 @@ export const createExpense = idempotentMutation({
   },
   handler: async (ctx, args) => {
     const user = await getUserByToken(ctx, args.token);
-    assertValidAmount(args.amount);
+    const amount = ledgerAmount(args);
     await assertCardOwned(ctx, args.cardId, user._id);
 
+    const fields = await linkedFields(ctx, user._id, args, amount);
     const expense = await ctx.db.insert("expenses", {
-      amount: args.amount,
+      amount,
       title: args.title,
-      category: args.category,
-      for: args.for,
+      ...fields,
       date: args.date,
       createdAt: Date.now(),
       userId: user._id,
@@ -63,7 +119,7 @@ export const createExpense = idempotentMutation({
     });
 
     // Add categories to user's categories if they don't exist
-    for (const categoryName of args.category) {
+    for (const categoryName of fields.category) {
       const existingCategory = await ctx.db
         .query("categories")
         .withIndex("by_user_name", (q) => q.eq("userId", user._id).eq("name", categoryName))
@@ -78,7 +134,7 @@ export const createExpense = idempotentMutation({
     }
 
     // Add "for" values to user's forValues if they don't exist
-    for (const forValue of args.for) {
+    for (const forValue of fields.for) {
       const existingForValue = await ctx.db
         .query("forValues")
         .withIndex("by_user_value", (q) => q.eq("userId", user._id).eq("value", forValue))
@@ -155,6 +211,8 @@ export const updateExpense = idempotentMutation({
     token: v.string(),
     expenseId: v.id("expenses"),
     amount: v.number(),
+    refund: v.optional(v.literal(true)),
+    originalExpenseId: v.optional(v.union(v.id("expenses"), v.null())),
     title: v.string(),
     category: v.array(v.string()),
     for: v.array(v.string()),
@@ -163,7 +221,7 @@ export const updateExpense = idempotentMutation({
   },
   handler: async (ctx, args) => {
     const user = await getUserByToken(ctx, args.token);
-    assertValidAmount(args.amount);
+    const amount = ledgerAmount(args);
     await assertCardOwned(ctx, args.cardId, user._id);
 
     // Verify the expense belongs to the user
@@ -171,20 +229,22 @@ export const updateExpense = idempotentMutation({
     if (!expense || expense.userId !== user._id) {
       throw new ConvexError("Expense not found or not authorized");
     }
+    if ((expense.amount < 0) !== (amount < 0)) {
+      throw new ConvexError("Editing a transaction cannot change its refund status.");
+    }
 
-    // Update the expense
+    const fields = await linkedFields(ctx, user._id, args, amount, expense);
     await ctx.db.patch(args.expenseId, {
-      amount: args.amount,
+      amount,
       title: args.title,
-      category: args.category,
-      for: args.for,
+      ...fields,
       date: args.date,
       cardId: args.cardId,
       updatedAt: Date.now(),
     });
 
     // Add new categories to user's categories if they don't exist
-    for (const categoryName of args.category) {
+    for (const categoryName of fields.category) {
       const existingCategory = await ctx.db
         .query("categories")
         .withIndex("by_user_name", (q) => q.eq("userId", user._id).eq("name", categoryName))
@@ -199,7 +259,7 @@ export const updateExpense = idempotentMutation({
     }
 
     // Add "for" values to user's forValues if they don't exist
-    for (const forValue of args.for) {
+    for (const forValue of fields.for) {
       const existingForValue = await ctx.db
         .query("forValues")
         .withIndex("by_user_value", (q) => q.eq("userId", user._id).eq("value", forValue))
@@ -348,6 +408,9 @@ export const deleteExpense = idempotentMutation({
       throw new ConvexError("You are not authorized to delete this expense");
     }
 
+    if (expense.amount > 0 && await refundsOf(ctx, expense._id).first()) {
+      throw new ConvexError(unlinkFirst);
+    }
     await ctx.db.delete(args.expenseId);
 
     return { success: true };

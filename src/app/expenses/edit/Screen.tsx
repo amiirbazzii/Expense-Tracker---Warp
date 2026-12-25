@@ -62,15 +62,15 @@ function EditExpenseContent() {
     toast.success(`The value "${value}" has been created for the 'For' field.`);
   }, []);
 
-  const { form, setField, handleDateChange, handleSubmit, isSubmitting } =
+  const { form, setField, handleDateChange, handleSubmit, isSubmitting, refund, link } =
     useExpenseForm({
-      existingExpense: expense,
+      existingExpense: expense, purchases: expenses, cards: activeCards,
       expenseId: id as string,
     });
 
   return (
     <div className="min-h-screen bg-surface-page">
-      <AppHeader title="Edit Expense" />
+      <AppHeader title={refund ? "Edit Refund" : "Edit Expense"} />
 
       <div className="max-w-md mx-auto p-4 pt-[92px] pb-20">
         <motion.div
@@ -80,7 +80,7 @@ function EditExpenseContent() {
         >
           <div className="mb-4">
             <h2 className="text-lg font-semibold text-ink-primary">
-              Edit Expense Details
+              {refund ? "Edit Refund Details" : "Edit Expense Details"}
             </h2>
             <p className="text-sm text-ink-secondary">
               Update the information below
@@ -93,12 +93,13 @@ function EditExpenseContent() {
             onSubmit={handleSubmit}
             isSubmitting={isSubmitting}
             activeCards={activeCards}
+            link={link}
             catSuggestions={catSuggestions}
             createCategory={createCategory}
             forSuggestions={forSuggestions}
             createForValue={createForValue}
-            submitLabel="Update Expense"
-            requireCard={false}
+            submitLabel={refund ? "Update Refund" : "Update Expense"}
+            requireCard={refund}
           />
         </motion.div>
       </div>

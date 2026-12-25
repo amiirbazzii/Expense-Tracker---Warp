@@ -86,16 +86,19 @@ export function CategoryBreakdownChart({ categoryTotals, transactionTotal, title
   const segments = useMemo(() => {
     if (!pathLength) return [] as { color: string; len: number; offset: number; label: string; value: number }[];
     const gap = pathLength * gapPct;
+    // Refund-only categories reduce the center total but have no spending arc.
+    const spending = enabledLegend.reduce((sum, item) => sum + Math.max(0, item.value), 0);
     const list: { color: string; len: number; offset: number; label: string; value: number }[] = [];
     let offset = 0;
     for (let i = 0; i < enabledLegend.length; i++) {
-      const portion = enabledTotal === 0 ? 0 : enabledLegend[i].value / enabledTotal;
+      if (enabledLegend[i].value <= 0) continue;
+      const portion = enabledLegend[i].value / spending;
       const len = Math.max(0, pathLength * portion - gap);
       list.push({ color: enabledLegend[i].color, len, offset, label: enabledLegend[i].label, value: enabledLegend[i].value });
       offset += pathLength * portion;
     }
     return list;
-  }, [enabledLegend, pathLength, enabledTotal]);
+  }, [enabledLegend, pathLength]);
 
   // Animate drawing progress from 0 to 1 on mount and whenever data changes
   const progress = useMotionValue(0);

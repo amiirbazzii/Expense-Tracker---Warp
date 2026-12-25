@@ -49,6 +49,8 @@ export function applyTheme(theme: ThemeMode): void {
     root.removeAttribute("data-theme");
   }
 
+  window.dispatchEvent(new Event("spendly:theme"));
+
   // Synchronize browser theme-color meta tag if present
   const metaThemeColor = document.querySelector('meta[name="theme-color"]');
   if (metaThemeColor) {

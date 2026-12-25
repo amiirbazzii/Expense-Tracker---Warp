@@ -36,7 +36,7 @@ export function useDataBackup() {
         userId: user?._id,
         dataSource: isUsingOfflineData ? 'IndexedDB Backup' : 'Convex Cloud',
         data: {
-          expenses: allExpenses,
+          expenses: allExpenses.map(row => ({ ...row, receiptKeys: undefined })),
           income: allIncome,
           categories: allCategories,
           forValues: allForValues,
@@ -92,7 +92,7 @@ export function useDataBackup() {
         savedAt: new Date().toISOString(),
         userId: user?._id,
         data: {
-          expenses: allExpenses,
+          expenses: allExpenses.map(row => ({ ...row, receiptKeys: undefined })),
           income: allIncome,
           categories: allCategories,
           forValues: allForValues,

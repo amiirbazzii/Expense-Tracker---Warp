@@ -1,5 +1,6 @@
 "use client";
 
+import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { memo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Shield, Eye, EyeOff, Copy, CheckCircle } from "lucide-react";
@@ -56,9 +57,7 @@ export const RecoveryCodeCard = memo(() => {
     statusText,
     maskedCode,
   } = useRecoveryCode();
-
-
-
+  useAndroidBack(isModalOpen, closeModal);
   return (
     <>
       <SettingsCard title="Security">

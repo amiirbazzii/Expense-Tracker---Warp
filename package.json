@@ -1,17 +1,20 @@
 {
   "name": "Spendly",
-  "version": "1.4.2",
+  "version": "1.4.8",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "next build --webpack",
+    "build": "npm run build:android-web && node android/package-web.mjs && next build --webpack",
+    "prebuild:android-web": "node -e \"require('node:fs').rmSync('public/android-web', { recursive: true, force: true })\"",
+    "build:android-web": "SPENDLY_ANDROID=1 next build --webpack",
+    "build:android": "npm run build:android-web && cd android && ./gradlew assembleDebug",
     "start": "next start",
     "lint": "eslint .",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "test:ci": "jest --ci --coverage --watchAll=false",
-    "build:pwa": "next build && echo 'PWA build complete'"
+    "build:pwa": "npm run build"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",
@@ -46,6 +49,7 @@
     "eslint": "^10.8.1",
     "eslint-config-next": "16.3.0",
     "fake-indexeddb": "^6.2.5",
+    "fflate": "0.8.4",
     "jest": "^30.4.2",
     "jest-environment-jsdom": "^30.4.1",
     "postcss": "^8.5.26",

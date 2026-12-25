@@ -76,6 +76,8 @@ export function ExpenseCard({
     };
   }, []);
 
+  const refund = expense.amount < 0;
+  const amount = Math.abs(expense.amount);
   const hasTransactionBalance = expense.balanceAfterTransaction !== undefined;
   const transactionActionPadding = hasTransactionBalance
     ? "px-4"
@@ -97,7 +99,7 @@ export function ExpenseCard({
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0 flex-1">
               <h3 className="text-base leading-6 font-semibold text-ink-primary truncate pr-2">
-                {expense.title}
+                {refund && expense.title !== "Refund" ? "Refund · " : ""}{expense.title}
               </h3>
               {status && (
                 <span
@@ -110,11 +112,11 @@ export function ExpenseCard({
                 </span>
               )}
             </div>
-            <p className="text-[16px] leading-5 font-semibold text-danger-text whitespace-nowrap">
-              -
+            <p className={`text-[16px] leading-5 font-semibold whitespace-nowrap ${refund ? "text-ink-success" : "text-danger-text"}`}>
+              {expense.refundedAmount ? "Net " : refund ? "+" : "-"}
               {settings
-                ? formatCurrency(expense.amount, settings.currency)
-                : expense.amount.toFixed(2)}
+                ? formatCurrency(amount, settings.currency)
+                : amount.toFixed(2)}
             </p>
           </div>{" "}
           <div className="mt-1.5 flex items-center gap-4 text-[13px] leading-5 text-ink-secondary">

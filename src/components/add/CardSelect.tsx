@@ -4,12 +4,13 @@ import { CreditCard } from "lucide-react";
 import InputContainer from "@/components/InputContainer";
 
 interface CardSelectProps {
+  label?: string;
   value: string;
   cards: { _id: string; name: string }[];
   onChange: (v: string) => void;
 }
 
-export function CardSelect({ value, cards, onChange }: CardSelectProps) {
+export function CardSelect({ label, value, cards, onChange }: CardSelectProps) {
   return (
     <InputContainer
       leftIcon={CreditCard}
@@ -20,6 +21,7 @@ export function CardSelect({ value, cards, onChange }: CardSelectProps) {
       }
     >
       <select
+        aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="w-full bg-transparent outline-none text-ink-primary placeholder:text-ink-secondary py-1 px-0 appearance-none font-normal"

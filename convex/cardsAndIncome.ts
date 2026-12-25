@@ -1,13 +1,14 @@
 import { v } from "convex/values";
 import { idempotentMutation } from "./idempotency";
-import { mutation, query } from "./_generated/server";
+import { query, type QueryCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { ConvexError } from "convex/values";
 
 // Helper function to get user by token
-async function getUserByToken(ctx: any, token: string) {
+async function getUserByToken(ctx: QueryCtx, token: string) {
   const user = await ctx.db
     .query("users")
-    .withIndex("by_token", (q: any) => q.eq("tokenIdentifier", token))
+    .withIndex("by_token", (q) => q.eq("tokenIdentifier", token))
     .first();
 
   if (!user) {
@@ -20,7 +21,7 @@ async function getUserByToken(ctx: any, token: string) {
 // A `v.id("cards")` argument only proves the ID is well-formed, not that the
 // caller owns the card. Without this check a user can attach their records to
 // another user's card and corrupt that user's computed balances.
-async function assertCardOwned(ctx: any, cardId: any, userId: any) {
+async function assertCardOwned(ctx: QueryCtx, cardId: Id<"cards"> | undefined, userId: Id<"users">) {
   if (cardId === undefined) return;
 
   const card = await ctx.db.get(cardId);
@@ -531,6 +532,7 @@ export const transferFunds = idempotentMutation({
     fromCardId: v.id("cards"),
     toCardId: v.id("cards"),
     amount: v.number(),
+    fee: v.optional(v.number()),
     date: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
@@ -540,8 +542,13 @@ export const transferFunds = idempotentMutation({
       throw new ConvexError("Cannot transfer funds to the same card.");
     }
 
-    if (args.amount <= 0) {
+    if (!Number.isFinite(args.amount) || args.amount <= 0) {
       throw new ConvexError("Transfer amount must be positive.");
+    }
+    // Old clients queued any fee separately. Never infer one on replay.
+    const fee = args.fee ?? 0;
+    if (!Number.isFinite(fee) || fee < 0) {
+      throw new ConvexError("Invalid transfer fee.");
     }
 
     const fromCard = await ctx.db.get(args.fromCardId);
@@ -556,28 +563,8 @@ export const transferFunds = idempotentMutation({
       throw new ConvexError("One or both cards not found or not authorized.");
     }
 
-    // Calculate balance for the 'from' card, counting only this user's records.
-    // Without the userId filter, another user could inflate or deflate the
-    // balance seen here by attaching their own income/expenses to this card.
-    const income = await ctx.db
-      .query("income")
-      .withIndex("by_card", (q) => q.eq("cardId", args.fromCardId))
-      .filter((q) => q.eq(q.field("userId"), user._id))
-      .collect();
-    const expenses = await ctx.db
-      .query("expenses")
-      .withIndex("by_card", (q) => q.eq("cardId", args.fromCardId))
-      .filter((q) => q.eq(q.field("userId"), user._id))
-      .collect();
-
-    const cardIncome = income.reduce((sum, inc) => sum + inc.amount, 0);
-    const cardExpenses = expenses.reduce((sum, exp) => sum + exp.amount, 0);
-    const balance = cardIncome - cardExpenses;
-
-    if (balance < args.amount) {
-      throw new ConvexError("Insufficient funds for the transfer.");
-    }
-
+    // We record a transfer that already happened. Missing history can make
+    // the source card's tracked balance negative.
     const now = Date.now();
     // Older clients did not send a transaction time. Offline transfers from
     // newer clients keep their original instant on both sides of the transfer.
@@ -608,6 +595,27 @@ export const transferFunds = idempotentMutation({
       createdAt: now,
     });
 
-    return { expenseId, incomeId };
+    if (fee === 0) return { expenseId, incomeId };
+
+    // The principal, fee and idempotency result commit in one mutation.
+    const category = "Bank fees";
+    const feeExpenseId = await ctx.db.insert("expenses", {
+      amount: fee,
+      cardId: args.fromCardId,
+      date,
+      title: "Transfer fee",
+      category: [category],
+      for: [],
+      userId: user._id,
+      createdAt: now,
+    });
+    const existing = await ctx.db
+      .query("categories")
+      .withIndex("by_user_name", (q) => q.eq("userId", user._id).eq("name", category))
+      .first();
+    if (!existing) {
+      await ctx.db.insert("categories", { name: category, userId: user._id });
+    }
+    return { expenseId, incomeId, feeExpenseId };
   },
 });

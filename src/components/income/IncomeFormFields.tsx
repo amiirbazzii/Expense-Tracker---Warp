@@ -25,6 +25,8 @@ interface IncomeFormFieldsProps {
   activeCards: { _id: string; name: string }[];
   catSuggestions: (query: string) => Promise<string[]>;
   submitLabel: string;
+  review?: boolean;
+  createCategory?: (name: string) => Promise<void>;
   onManageCategories?: () => void;
 }
 
@@ -37,11 +39,14 @@ export function IncomeFormFields({
   activeCards,
   catSuggestions,
   submitLabel,
+  review = false,
+  createCategory,
   onManageCategories,
 }: IncomeFormFieldsProps) {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <CurrencyInput
+        aria-label="Amount"
         value={form.amount}
         onChangeValue={(v) => setField("amount", v)}
         required
@@ -49,10 +54,11 @@ export function IncomeFormFields({
       <InputContainer leftIcon={Briefcase}>
         <input
           type="text"
+          aria-label="Source"
           value={form.source}
           onChange={(e) => setField("source", e.target.value)}
           className={`w-full bg-transparent outline-none placeholder:text-ink-secondary ${form.source ? 'font-medium text-ink-primary' : 'font-normal text-ink-primary'}`}
-          placeholder="Salary, Freelance, etc."
+          placeholder={review ? "Add a source" : "Salary, Freelance, etc."}
           required
         />
       </InputContainer>
@@ -63,7 +69,9 @@ export function IncomeFormFields({
       />
       <SmartSelectInput
         icon={Tag}
-        name="category"
+        name={review ? "review-category" : "category"}
+        suggestOnFocus={review}
+        onCreateNew={createCategory}
         label="Category *"
         multiple={false}
         value={form.category}

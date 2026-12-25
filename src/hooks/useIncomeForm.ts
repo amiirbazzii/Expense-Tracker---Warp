@@ -16,12 +16,13 @@ interface IncomeFormState {
 interface UseIncomeFormOptions {
   existingIncome?: IncomeDoc;
   incomeId?: string;
+  prefill?: Partial<Pick<IncomeDoc, "amount" | "source" | "date" | "cardId">>;
   onSuccess?: () => void;
 }
 
-function fromRecord(e?: IncomeDoc): IncomeFormState {
+function fromRecord(e?: Partial<IncomeDoc>): IncomeFormState {
   return {
-    amount: e?.amount.toString() ?? "",
+    amount: e?.amount?.toString() ?? "",
     source: e?.source ?? "",
     category: e?.category ? [e.category] : [],
     notes: e?.notes ?? "",
@@ -30,7 +31,7 @@ function fromRecord(e?: IncomeDoc): IncomeFormState {
 }
 
 export function useIncomeForm(options?: UseIncomeFormOptions) {
-  const existing = options?.existingIncome;
+  const existing = options?.incomeId ? options.existingIncome : options?.prefill;
   const { form, setField, handleDateChange, resetForm, getTimestamp } = useTransactionDraft(
     options?.incomeId,
     fromRecord(existing),
@@ -41,7 +42,8 @@ export function useIncomeForm(options?: UseIncomeFormOptions) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!form.amount || !form.source || form.category.length === 0) {
+    if (isSubmitting) return;
+    if (!form.amount || !form.source.trim() || form.category.length === 0) {
       toast.error("Please enter the amount, source, and category.");
       return;
     }
@@ -94,6 +96,7 @@ export function useIncomeForm(options?: UseIncomeFormOptions) {
         toast.success("Your income has been added.");
         resetForm();
         setField("cardId", form.cardId);
+          options?.onSuccess?.();
       }
     } catch (error) {
       const message =

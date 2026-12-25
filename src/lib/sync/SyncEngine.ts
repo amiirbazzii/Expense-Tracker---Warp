@@ -119,6 +119,7 @@ const ID_REFERENCE_FIELDS = [
   "cardId",
   "incomeId",
   "expenseId",
+  "originalExpenseId",
   "fromCardId",
   "toCardId",
   "loanId",
@@ -532,6 +533,7 @@ export class SyncEngine {
             __localId: _localId,
             localExpenseId: _lei,
             localIncomeId: _lii,
+            localFeeExpenseId: _lfi,
             ...rest
           } = mutation.payload;
           const payload: Record<string, unknown> = {
@@ -560,7 +562,12 @@ export class SyncEngine {
             `[SyncEngine] ✓ synced: ${mutation.action} (${mutation.id})`,
           );
         } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
+          // In production ConvexError.message can contain only "Server Error"
+          // and a request id. The public validation reason lives in data.
+          const message =
+            err && typeof err === "object" && "data" in err && typeof err.data === "string"
+              ? err.data
+              : err instanceof Error ? err.message : String(err);
 
           if (isAuthError(message)) {
             // The session token is invalid or expired. Hold the queue exactly
@@ -702,6 +709,7 @@ export class SyncEngine {
     if (mutation.action === "transferFunds") {
       if (typeof p.localExpenseId === "string") rows.push({ collection: "expenses", id: p.localExpenseId });
       if (typeof p.localIncomeId === "string") rows.push({ collection: "income", id: p.localIncomeId });
+      if (typeof p.localFeeExpenseId === "string") rows.push({ collection: "expenses", id: p.localFeeExpenseId });
     }
     return rows;
   }
@@ -747,7 +755,7 @@ export class SyncEngine {
     // 2. Roll the counter back — but only while it still reflects this
     //    payment, so a later successful payment is never undone.
     if (typeof loanId === "string") {
-      const loan = await this.storage.getEntityById<any>("loans", loanId);
+      const loan = await this.storage.getEntityById<LocalLoan>("loans", loanId);
       const expected =
         typeof installmentIndex === "number" ? installmentIndex + 1 : null;
       if (
@@ -824,17 +832,17 @@ export class SyncEngine {
    * updates, deletes and hydrations resolve to the same row.
    */
   private async linkCloudIds(
-    mutation: { action: string; payload: any },
+    mutation: Pick<PendingMutation, "action" | "payload">,
     result: unknown,
     localId: string | undefined,
   ): Promise<void> {
+    const res = result && typeof result === "object"
+      ? result as Record<string, unknown>
+      : undefined;
     if (localId && result) {
-      const convexId =
-        typeof result === "string"
-          ? result
-          : ((result as any)._id ?? (result as any).id);
+      const convexId = typeof result === "string" ? result : res?._id ?? res?.id;
 
-      if (convexId) {
+      if (typeof convexId === "string" && convexId) {
         this.localToConvexId.set(localId, convexId);
 
         const collection = CREATE_TARGET_COLLECTION[mutation.action];
@@ -881,7 +889,6 @@ export class SyncEngine {
 
     // transferFunds and payInstallment create rows on the server that were
     // already written locally under their own ids; link both sides.
-    const res = result as any;
     if (mutation.action === "transferFunds" && res) {
       await this.linkLocalRow(
         "expenses",
@@ -893,6 +900,13 @@ export class SyncEngine {
         mutation.payload.localIncomeId,
         res.incomeId,
       );
+      if (mutation.payload.localFeeExpenseId) {
+        await this.linkLocalRow(
+          "expenses",
+          mutation.payload.localFeeExpenseId,
+          res.feeExpenseId,
+        );
+      }
     }
 
     if (mutation.action === "loans:payInstallment" && res) {
@@ -977,7 +991,8 @@ function isAuthError(message: string): boolean {
 }
 
 function isTransientError(message: string): boolean {
-  const lower = message.toLowerCase();
+  // A random request id containing "502" or "503" is not an HTTP status.
+  const lower = message.replace(/\[Request ID:[^\]]*\]/gi, "").toLowerCase();
 
   // Deployment skew: the client is calling a function the backend has not
   // received yet. The mutation and its data are perfectly valid — they just
@@ -1016,6 +1031,7 @@ function entityTypeForField(field: string, action: string): string | null {
     case "fromCardId":
     case "toCardId":
       return "cards";
+    case "originalExpenseId":
     case "expenseId":
       return "expenses";
     case "incomeId":

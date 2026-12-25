@@ -7,6 +7,7 @@ import { CustomDatePicker } from "@/components/CustomDatePicker";
 import { CurrencyInput } from "@/components/CurrencyInput";
 import { Button } from "@/components/Button";
 import InputContainer from "@/components/InputContainer";
+import { PurchasePicker, type RefundLink } from "./PurchasePicker";
 import { CardSelect } from "@/components/add/CardSelect";
 
 interface ExpenseFormFieldsProps {
@@ -29,6 +30,8 @@ interface ExpenseFormFieldsProps {
   createForValue: (value: string) => Promise<void>;
   submitLabel: string;
   requireCard?: boolean;
+  review?: boolean;
+  link?: RefundLink;
   onManageCategories?: () => void;
 }
 
@@ -45,11 +48,14 @@ export function ExpenseFormFields({
   createForValue,
   submitLabel,
   requireCard = true,
+  review = false,
+  link,
   onManageCategories,
 }: ExpenseFormFieldsProps) {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <CurrencyInput
+        aria-label="Amount"
         value={form.amount}
         onChangeValue={(v) => setField("amount", v)}
         required
@@ -60,18 +66,23 @@ export function ExpenseFormFields({
           value={form.title}
           onChange={(e) => setField("title", e.target.value)}
           className={`w-full bg-transparent outline-none placeholder:text-ink-secondary ${form.title ? 'font-medium text-ink-primary' : 'font-normal text-ink-primary'}`}
-          placeholder="Lunch, Gas, etc."
+          aria-label="Title"
+          placeholder={review ? "Add a title" : "Lunch, Gas, etc."}
           required
         />
       </InputContainer>
       <CardSelect
+        label={link ? "Refund destination card" : undefined}
         value={form.cardId}
         cards={activeCards}
         onChange={(v) => setField("cardId", v)}
       />
+      {link && <PurchasePicker link={link} />}
+      {!link?.selected && <>
       <SmartSelectInput
         icon={Tag}
-        name="category"
+        name={review ? "review-category" : "category"}
+        suggestOnFocus={review}
         label="Categories *"
         multiple
         value={form.category}
@@ -95,7 +106,8 @@ export function ExpenseFormFields({
       />
       <SmartSelectInput
         icon={User}
-        name="for"
+        name={review ? "review-for" : "for"}
+        suggestOnFocus={review}
         label="For (Optional)"
         multiple={false}
         value={form.for}
@@ -103,9 +115,10 @@ export function ExpenseFormFields({
         fetchSuggestions={forSuggestions}
         onCreateNew={createForValue}
         formatNewItem={capitalizeWords}
-        placeholder="Select or add a person"
+        placeholder={review ? "Who is this for?" : "Select or add a person"}
         rightText="Optional"
       />
+      </>}
       <CustomDatePicker
         label="Date *"
         value={format(form.date, "yyyy-MM-dd")}
@@ -115,7 +128,7 @@ export function ExpenseFormFields({
         type="submit"
         size="medium"
         disabled={
-          isSubmitting ||
+          isSubmitting || !!link?.problem ||
           form.category.length === 0 ||
           (requireCard && !form.cardId)
         }

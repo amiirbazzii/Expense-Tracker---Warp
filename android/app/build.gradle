@@ -1,0 +1,42 @@
+buildscript {
+    dependencies.constraints {
+        // Keep the Android plugin's bundled Kotlin tooling on the tested patch.
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.20'
+    }
+}
+
+plugins {
+    id 'com.android.application' version '9.3.2'
+}
+
+android {
+    namespace 'dev.spendly.app'
+    compileSdk 37
+
+    defaultConfig {
+        applicationId 'dev.spendly.app'
+        minSdk 26
+        targetSdk 36
+        versionCode new groovy.json.JsonSlurper().parse(rootProject.file('release.json')).versionCode
+        buildConfigField 'String', 'DEPLOYMENT', groovy.json.JsonOutput.toJson(System.getenv('NEXT_PUBLIC_CONVEX_URL') ?: '')
+        versionName new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version
+    }
+    buildFeatures { buildConfig true }
+    sourceSets.main.assets.srcDir rootProject.file('../out')
+    androidResources {
+        // Next's JS, fonts and router payloads live under _next/.
+        ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+    }
+}
+
+tasks.named('preBuild').configure {
+    doFirst {
+        if (!rootProject.file('../out/add.html').isFile()) {
+            throw new GradleException('Build the Android web assets first with npm run build:android-web')
+        }
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

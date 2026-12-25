@@ -95,8 +95,8 @@ export function filterRows<T extends DashboardRow>(rows: T[], filters: Dashboard
   const query = normalize(filters.query ?? "");
   return rows.filter((row) => {
     if (!isReportable(row)) return false;
-    if (minAmount !== undefined && row.amount < minAmount) return false;
-    if (maxAmount !== undefined && row.amount > maxAmount) return false;
+    if (minAmount !== undefined && Math.abs(row.amount) < minAmount) return false;
+    if (maxAmount !== undefined && Math.abs(row.amount) > maxAmount) return false;
     const names = values(row.category);
     if (categories.length && !names.some((v) => categories.includes(v))) return false;
     const people = values("for" in row ? row.for : undefined);

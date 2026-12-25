@@ -1,5 +1,6 @@
 "use client";
 
+import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { DateObject } from "react-multi-date-picker";
 import type { Calendar, Locale } from "react-date-object";
@@ -46,6 +47,7 @@ export function useDatePickerState(
   config: DatePickerConfig,
 ) {
   const [isOpen, setIsOpen] = useState(false);
+  useAndroidBack(isOpen, () => setIsOpen(false));
   const [viewMode, setViewMode] = useState<ViewMode>("day");
   const [tempDate, setTempDate] = useState<DateObject | null>(null);
   const [currentDate, setCurrentDate] = useState<DateObject>(() => {

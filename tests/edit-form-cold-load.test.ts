@@ -16,6 +16,15 @@ import { useExpenseForm } from "../src/hooks/useExpenseForm";
 const expense = { _id: "e1", _creationTime: 1, userId: "u", amount: 40, title: "Cold edit", category: ["Food"], for: ["Me"], date: Date.UTC(2026, 0, 15), cardId: "card_1" } as any;
 
 describe("useExpenseForm with a late-arriving record", () => {
+  it("edits the positive magnitude while preserving the refund when the category changes", () => {
+    const { result } = renderHook(() => useExpenseForm({
+      existingExpense: { ...expense, amount: -40 }, expenseId: expense._id,
+    }));
+    expect(result.current.form.amount).toBe("40");
+    act(() => result.current.setField("category", ["Travel"]));
+    expect(result.current.refund).toBe(true);
+  });
+
   it("populates the form once the expense loads", () => {
     const { result, rerender } = renderHook(({ e }: { e?: typeof expense }) => useExpenseForm({ existingExpense: e, expenseId: "e1" }), { initialProps: { e: undefined } });
     expect(result.current.form.amount).toBe("");

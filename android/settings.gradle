@@ -1,0 +1,23 @@
+pluginManagement {
+    repositories {
+        google {
+            content {
+                includeGroupByRegex 'com[.]android.*'
+                includeGroupByRegex 'androidx[.].*'
+                includeGroupByRegex 'com[.]google[.]testing[.].*'
+            }
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositories {
+        google {
+            content { includeGroupByRegex 'com[.]android.*' }
+        }
+        mavenCentral()
+    }
+}
+rootProject.name = "Spendly"
+include ':app'

@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { RefundError } from "@/lib/refunds";
 import { toast } from "sonner";
 
 export function useDeleteWithUndo<T extends { _id: string }>(
@@ -19,8 +20,8 @@ export function useDeleteWithUndo<T extends { _id: string }>(
         settled = true;
         try {
           await deleteFn(id);
-        } catch {
-          toast.error(`Failed to delete ${label.toLowerCase()}.`);
+        } catch (error) {
+          toast.error(error instanceof RefundError ? error.message : `Failed to delete ${label.toLowerCase()}.`);
           setPendingDeletions((prev) => prev.filter((p) => p !== id));
         }
       };

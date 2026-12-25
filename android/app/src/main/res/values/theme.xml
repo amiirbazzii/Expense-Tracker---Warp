@@ -1,0 +1,7 @@
+<resources>
+    <color name="launcher">#161616</color>
+    <style name="Spendly" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+    </style>
+</resources>

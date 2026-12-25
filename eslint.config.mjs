@@ -10,6 +10,7 @@ export default [
       ".next/**",
       "out/**",
       "build/**",
+      "android/**/build/**",
       "node_modules/**",
       "public/**",
       "convex/_generated/**",

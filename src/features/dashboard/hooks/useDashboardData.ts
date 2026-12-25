@@ -1,9 +1,11 @@
+import { reportExpenses } from "@/lib/refunds";
 import { useMemo } from "react";
 import { useLocalData } from "@/hooks/useLocalData";
 import { inRange, type DateRange } from "../filters";
 
 export function useDashboardData(selectedCardId: string | null, range: DateRange) {
-  const { expenses, income, cards, isLoading } = useLocalData();
+  const { expenses: ledger, income, cards, isLoading } = useLocalData();
+  const expenses = useMemo(() => reportExpenses(ledger), [ledger]);
 
   // Keep all periods for the selected card available to the sheet, even when
   // the current period is empty. Only the report uses the applied range.

@@ -1,3 +1,5 @@
+import { RefundError } from "../refunds";
+import { linkProblem, unlinkFirst } from "../../../convex/refundRules";
 import * as localforage from "localforage";
 import {
   LocalDataSchema,
@@ -25,6 +27,36 @@ import { migrateLocalData, CURRENT_SCHEMA_VERSION } from "./migrations";
  * against one made by the SyncEngine.
  */
 const runExclusive = createAsyncLock();
+
+// Run under the same lock as the write. Never fetch the collection again.
+function checkRefunds(rows: Record<string, LocalExpense>, id: string, next?: LocalExpense) {
+  const previous = rows[id];
+  if (previous && next && (previous.refund || next.refund) && (previous.amount < 0) !== (next.amount < 0))
+    throw new RefundError("Editing cannot change a transaction's refund status.");
+  const target = next?.originalExpenseId;
+  if (target && (!next.refund || next.amount >= 0 || !Number.isFinite(next.amount) || target === id))
+    throw new RefundError("Only refunds can link to purchases.");
+  if (!target && (!previous || previous.amount < 0)) return;
+
+  const purchase = target ? rows[target] : next;
+  const purchaseId = target ?? id;
+  let refunded = target && next ? -next.amount : 0;
+  let first = target && next ? next.date : Infinity;
+  for (const key in rows) {
+    const row = rows[key];
+    if (key === id || row.originalExpenseId !== purchaseId || row.syncStatus === "failed") continue;
+    if (!next) throw new RefundError(unlinkFirst);
+    refunded -= row.amount;
+    first = Math.min(first, row.date);
+  }
+  if (refunded <= 0) return;
+  const problem = linkProblem(purchase?.syncStatus === "failed" ? undefined : purchase, refunded, first);
+  if (problem) throw new RefundError(problem);
+  if (target && purchase && next) {
+    next.category = purchase.category;
+    next.for = purchase.for;
+  }
+}
 
 /** Storage key for the durable local-key → Convex-id map. */
 const CLOUD_ID_MAP_KEY = "cloud_id_map";
@@ -338,6 +370,8 @@ export class LocalStorageManager {
         updatedAt: Date.now(),
       } as unknown as T;
 
+      if (entityType === "expenses" && data.originalExpenseId)
+        checkRefunds(collection as unknown as Record<string, LocalExpense>, id, localEntity as unknown as LocalExpense);
       collection[id] = localEntity;
       await this.setEntityCollection(entityType, collection);
       return localEntity;
@@ -376,18 +410,22 @@ export class LocalStorageManager {
         syncStatus: "pending",
       };
 
+      if (entityType === "expenses")
+        checkRefunds(collection as unknown as Record<string, LocalExpense>, id, updated as unknown as LocalExpense);
       collection[id] = updated;
       await this.setEntityCollection(entityType, collection);
       return updated;
     });
   }
 
-  async deleteEntity(entityType: string, id: string): Promise<boolean> {
+  async deleteEntity(entityType: string, id: string, beforeDelete?: () => Promise<void>): Promise<boolean> {
     return runExclusive(async () => {
       const collection =
         await this.getEntityCollection<LocalEntity>(entityType);
 
       if (!collection[id]) return false;
+      if (entityType === "expenses") checkRefunds(collection as Record<string, LocalExpense>, id);
+      await beforeDelete?.();
 
       delete collection[id];
       await this.setEntityCollection(entityType, collection);
@@ -598,8 +636,8 @@ export class LocalStorageManager {
     return this.updateEntity<LocalExpense>("expenses", id, updates);
   }
 
-  async deleteExpense(id: string): Promise<boolean> {
-    return this.deleteEntity("expenses", id);
+  async deleteExpense(id: string, beforeDelete?: () => Promise<void>): Promise<boolean> {
+    return this.deleteEntity("expenses", id, beforeDelete);
   }
 
   // Income operations
@@ -808,8 +846,9 @@ export class LocalStorageManager {
     switch (entityType) {
       case "expenses":
         const expense = entity as unknown as LocalExpense;
-        if (typeof expense.amount !== "number" || expense.amount <= 0)
+        if (!Number.isFinite(expense.amount) || (expense.refund ? expense.amount >= 0 : expense.amount <= 0))
           errors.push("Invalid amount");
+        if (expense.refund && !expense.cardId?.trim()) errors.push("Missing cardId");
         if (!expense.title?.trim()) errors.push("Missing title");
         if (!Array.isArray(expense.category))
           errors.push("Invalid category format");

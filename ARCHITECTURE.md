@@ -351,6 +351,12 @@ background-validates the token against Convex (`getCurrentUser`) with a
 2-second timeout and silently falls back to offline mode on timeout rather
 than blocking the UI.
 
+### Android host
+
+The Android WebView uses the same client screens, offline data stores and Convex sync as the browser. `SpendlyClient` serves one local static export at the existing Spendly origin for the life of the WebView. Android checks the production Worker for versioned web exports independently of the browser service worker. The APK contains a fallback export. The minimum compatible native build and latest APK code live in [android/release.json](android/release.json). See the [Android release process](android/README.md#publishing-updates).
+
+`MainActivity` owns Back gestures, system bars and the origin-scoped message port. Bank message review is opt-in. The native reader parses recent SMS locally on a background thread. The web client receives structured suggestions and uses existing offline mutations for confirmed transactions. Message bodies and balances stay in the reader. Settings requests status without starting a scan.
+
 ### 6.5 PWA / service worker / caching strategy
 
 Built with `next-pwa` (Workbox) — configuration lives in `next.config.js`

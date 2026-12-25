@@ -29,6 +29,18 @@ const derive = (filters: DashboardFilters, mode: "expenses" | "income" = "expens
   ).result.current;
 
 describe("useDashboardDerivedData", () => {
+  it("nets refunds against expenses without affecting income, even on a refund-only day", () => {
+    const refund = { ...expenses[0], _id: "refund", date: 86400001, amount: -15, category: ["Refund"] };
+    const { result } = renderHook(() =>
+      useDashboardDerivedData("expenses", [...expenses, refund], income, unfiltered),
+    );
+    expect(result.current.totalExpenses).toBe(45);
+    expect(result.current.totalIncome).toBe(300);
+    expect(result.current.categoryTotalsForMode.Refund).toBe(-15);
+    expect(Object.values(result.current.dailyTotalsForMode)).toContain(-15);
+    expect(result.current.totalForMode).toBe(45);
+  });
+
   it("excludes Card Transfer from the rows it returns", () => {
     const { filteredExpensesForMode } = derive(baseFilters);
 

@@ -1,4 +1,5 @@
 "use client";
+import { reportExpenses } from "@/lib/refunds";
 import { MAX_INPUT } from "../../../convex/aiLimits";
 import AnswerText from "./AnswerText";
 import styles from "./chat.module.css";
@@ -146,7 +147,7 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
         questionId,
         question,
         turns,
-        data,
+        { ...data, expenses: reportExpenses(data.expenses) },
         settings ?? { currency: "USD", calendar: "gregorian" },
       );
       // Keep just the latest selection locally. Only plain turns sync to Convex.

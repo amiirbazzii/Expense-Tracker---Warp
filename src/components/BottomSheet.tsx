@@ -1,5 +1,6 @@
 "use client";
 
+import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { useEffect, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -20,6 +21,7 @@ export function BottomSheet({
   children,
   contentClassName = "max-h-[70vh] overflow-y-auto p-4 pb-10",
 }: BottomSheetProps) {
+  useAndroidBack(open, onClose);
   // Close on escape
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

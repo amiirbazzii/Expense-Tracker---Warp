@@ -16,6 +16,24 @@ import { LanguageWrapper } from "@/components/LanguageWrapper";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { PwaRegistration } from "@/components/PwaRegistration";
 
+// The Android host hands a private MessagePort to the main document at
+// page load. Keep it across client-side navigation and late hydration.
+const android = process.env.SPENDLY_ANDROID === "1";
+const androidPortScript = `
+  window.addEventListener("spendly:theme", function () {
+    if (!window.spendlySmsPort) return;
+    var color = getComputedStyle(document.documentElement).getPropertyValue("--surface-raised").trim();
+    window.spendlySmsPort.postMessage(JSON.stringify({ action: "bars", color: color }));
+  });
+  window.addEventListener("message", function receive(event) {
+    if (event.data !== "spendly:sms" || !event.ports[0] || event.source) return;
+    window.removeEventListener("message", receive);
+    window.spendlySmsPort = event.ports[0];
+    window.dispatchEvent(new Event("spendly:sms-ready"));
+    window.dispatchEvent(new Event("spendly:theme"));
+  });
+`;
+
 const geistMono = localFont({
   src: "./fonts/GeistMonoVF.woff",
   variable: "--font-geist-mono",
@@ -120,6 +138,7 @@ export default function RootLayout({
   return (
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
+        {android && <script dangerouslySetInnerHTML={{ __html: androidPortScript }} />}
         <script
           dangerouslySetInnerHTML={{
             __html: THEME_INIT_SCRIPT,
@@ -168,8 +187,8 @@ export default function RootLayout({
                     <LanguageWrapper>
                       {children}
                       <div id="modal-root"></div>
-                      <InstallPrompt />
-                      <PwaRegistration />
+                      {!android && <InstallPrompt />}
+                      {!android && <PwaRegistration />}
                       {/* Keep the fixed header's back and action buttons tappable. */}
                       <LazyToaster
                         position="top-center"

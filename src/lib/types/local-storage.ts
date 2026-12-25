@@ -67,6 +67,11 @@ export interface LocalEntity {
 
 // Local storage schema for expenses
 export interface LocalExpense extends LocalEntity {
+  /** A refund is stored as a negative expense, independent of its category. */
+  refund?: true;
+  originalExpenseId?: string;
+  /** Local receipt fingerprints. Never included in the mutation payload. */
+  receiptKeys?: string[];
   amount: number;
   title: string;
   category: string[];

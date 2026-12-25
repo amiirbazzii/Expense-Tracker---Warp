@@ -67,6 +67,8 @@ export default defineSchema({
     createdAt: v.number(),
     userId: v.id("users"),
     cardId: v.optional(v.id("cards")),
+    // A refund keeps its own card and settlement time.
+    originalExpenseId: v.optional(v.id("expenses")),
     // Set only on loan-installment expenses: which loan and which installment
     // (0-based) this payment covers. The pair is the idempotency key that
     // lets payInstallment retries detect an already-applied payment.
@@ -77,7 +79,8 @@ export default defineSchema({
     // during hydration so an edit made on another device replaces a row this
     // device edited earlier.
     updatedAt: v.optional(v.number()),
-  }).index("by_user", ["userId"]).index("by_user_date", ["userId", "date"]).index("by_card", ["cardId"]).index("by_loan", ["loanId"]),
+  }).index("by_user", ["userId"]).index("by_user_date", ["userId", "date"]).index("by_card", ["cardId"]).index("by_loan", ["loanId"])
+    .index("by_originalExpenseId", ["originalExpenseId"]),
 
   categories: defineTable({
     name: v.string(),

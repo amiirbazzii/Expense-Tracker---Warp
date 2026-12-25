@@ -30,6 +30,7 @@ import { CurrencyInput } from "@/components/CurrencyInput";
 import { Input } from "@/components/Input";
 import { Button } from "@/components/Button";
 import { CardSelect } from "@/components/add/CardSelect";
+import { BankSuggestions } from "@/components/add/BankSuggestions";
 import { useLocalData } from "@/hooks/useLocalData";
 import { localDataStore, type ExpenseDoc, type IncomeDoc } from "@/lib/store";
 import { useExpenseForm } from "@/hooks/useExpenseForm";
@@ -58,7 +59,10 @@ const capitalizeWords = (str: string) =>
 function AddTransactionContent() {
   const activeTab = useSearchParams().get("tab") === "income" ? "income" : "expense";
   const handleTabChange = (tab: "expense" | "income") => {
-    window.history.replaceState(null, "", `/add?tab=${tab}`);
+    if (activeTab === tab) return;
+    const href = `/add?tab=${tab}`;
+    if (window.spendlySmsPort) window.history.pushState(null, "", href);
+    else window.history.replaceState(null, "", href);
   };
 
   const {
@@ -86,18 +90,18 @@ function AddTransactionContent() {
   const { categories, forValues, cards: localCards, expenses: localExpenses, income: localIncome } =
     useLocalData();
 
-  const cards = (localCards || []).map((c) => ({
+  const cards = useMemo(() => localCards.map(c => ({
     _id: c.cardId,
     name: c.cardName,
     isArchived: c.isArchived,
-    userId: "",
-    createdAt: 0,
-    _creationTime: 0,
-  }));
+  })), [localCards]);
 
   const incomeCategories = useMemo(
-    () => [...new Set(localIncome.map((i) => i.category).filter(Boolean))],
-    [localIncome],
+    () => [...new Set([
+      ...categories.filter(c => c.type === "income").map(c => c.name),
+      ...localIncome.map(i => i.category),
+    ].filter(name => name && name !== "Card Transfer"))],
+    [categories, localIncome],
   );
 
   const {
@@ -116,7 +120,7 @@ function AddTransactionContent() {
     goToNextMonth: nextIncMonth,
   } = useTimeFramedData(localIncome);
 
-  const activeCards = cards.filter((c) => !c.isArchived);
+  const activeCards = useMemo(() => cards.filter(c => !c.isArchived), [cards]);
 
   const firstCardId = activeCards[0]?._id;
   useEffect(() => {
@@ -129,7 +133,7 @@ function AddTransactionContent() {
   const catSuggestions = useCallback(
     async (q: string) =>
       categories
-        ?.filter((c) => c.name.toLowerCase().includes(q.toLowerCase()))
+        ?.filter((c) => c.type !== "income" && c.name !== "Card Transfer" && c.name.toLowerCase().includes(q.toLowerCase()))
         .map((c) => c.name) ?? [],
     [categories],
   );
@@ -200,6 +204,17 @@ function AddTransactionContent() {
           ]}
           activeTab={activeTab}
           onChange={handleTabChange}
+        />
+        <BankSuggestions
+          key={activeTab}
+          kind={activeTab}
+          activeCards={activeCards}
+          catSuggestions={activeTab === "income" ? incomeCatSuggestions : catSuggestions}
+          createCategory={activeTab === "income" ? createIncomeCategory : createCategory}
+          forSuggestions={forSuggestions}
+          createForValue={createForValue}
+          purchases={localExpenses}
+          history={activeTab === "income" ? localIncome : localExpenses}
         />
         {activeTab === "expense" ? (
           <ExpenseTab

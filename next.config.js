@@ -93,6 +93,7 @@ const withPWA = require("next-pwa")({
   importScripts: ["/sw-version.js", "/background-sync-sw.js"],
   buildExcludes: [/app-build-manifest\.json$/, /middleware-manifest\.json$/],
   publicExcludes: [
+    "!android-web/**",
     "!robots.txt",
     "!sitemap.xml",
     "!background-sync-sw.js",
@@ -452,4 +453,13 @@ const nextConfig = {
   compress: true,
 };
 
-module.exports = withPWA(nextConfig);
+// Android ships its own static copy of the client. No server headers,
+// image optimizer or PWA worker are needed inside the APK.
+if (process.env.SPENDLY_ANDROID === "1") {
+  delete nextConfig.headers;
+  nextConfig.output = "export";
+  nextConfig.images.unoptimized = true;
+  module.exports = nextConfig;
+} else {
+  module.exports = withPWA(nextConfig);
+}

@@ -2,12 +2,12 @@ import { MutationQueueManager } from '../src/lib/queue/MutationQueueManager';
 import { PendingMutation } from '../src/lib/types/local-storage';
 
 // Mock localforage
-const mockStore: Map<string, any> = new Map();
+const mockStore = new Map<string, PendingMutation[]>();
 
 jest.mock('localforage', () => ({
   createInstance: jest.fn(() => ({
     getItem: jest.fn((key: string) => Promise.resolve(mockStore.get(key) ?? null)),
-    setItem: jest.fn((key: string, value: any) => {
+    setItem: jest.fn((key: string, value: PendingMutation[]) => {
       mockStore.set(key, value);
       return Promise.resolve();
     }),
@@ -37,6 +37,16 @@ describe('MutationQueueManager', () => {
   // ── enqueue ──────────────────────────────────────────────────────────
 
   describe('enqueue', () => {
+    it('persists a single transfer with its fee before notifying listeners', async () => {
+      const signal = jest.fn(() => mockStore.get('pending_mutations')?.length);
+      const unsubscribe = queue.subscribe(signal);
+      const transfer = await queue.enqueue('transferFunds', { amount: 8000000, fee: 2000 });
+      unsubscribe();
+      expect(signal).toHaveBeenCalledTimes(1);
+      expect(signal).toHaveReturnedWith(1);
+      expect(await queue.getAll()).toEqual([transfer]);
+    });
+
     it('assigns a valid UUIDv4 id to every enqueued mutation', async () => {
       const mutation = await queue.enqueue('api.expenses.createExpense', { amount: 50 });
 
@@ -98,8 +108,8 @@ describe('MutationQueueManager', () => {
 
     it('always returns FIFO order regardless of internal storage order', async () => {
       // Insert with manipulated timestamps to simulate out-of-order write
-      const m1 = await queue.enqueue('slow', {});
-      const m2 = await queue.enqueue('fast', {});
+      await queue.enqueue('slow', {});
+      await queue.enqueue('fast', {});
 
       // Tamper: make m2 older than m1 in the stored array
       const stored = await queue.getAll();

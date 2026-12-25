@@ -16,6 +16,35 @@ import { mutationQueue } from "../queue/MutationQueueManager";
 import { addTombstone } from "../sync/tombstones";
 import { calculateRecentTransactionBalances } from "./transactionBalances";
 
+type ExpenseInput = Pick<ExpenseDoc, "amount" | "title" | "category" | "for" | "date" | "cardId"> & {
+  refund?: true;
+  originalExpenseId?: string;
+  receiptKeys?: string[];
+};
+
+// The form and the mutation take a positive amount. Only the ledger uses
+// a negative number so all spending and balance calculations agree.
+function ledgerExpense(input: ExpenseInput) {
+  if (!input.refund) {
+    if (input.originalExpenseId) throw new Error("Only refunds can link to purchases.");
+    return input;
+  }
+  if (!Number.isFinite(input.amount) || input.amount <= 0 || !input.cardId?.trim() ||
+      !input.category.some(name => name.trim()) || input.category.includes("Card Transfer")) {
+    throw new Error("Invalid refund.");
+  }
+  return { ...input, amount: -input.amount };
+}
+
+// Queue only fields accepted by Convex, even when editing a full local row.
+function expensePayload({ amount, title, category, for: people, date, cardId, refund, originalExpenseId }: ExpenseInput) {
+  return {
+    amount: refund ? -amount : amount,
+    title, category, for: people, date, cardId,
+    ...(refund ? { refund, originalExpenseId: originalExpenseId ?? null } : {}),
+  };
+}
+
 // ── Public types ────────────────────────────────────────────────────────
 
 /** Shape of an expense as the UI expects it (mirrors the Convex document). */
@@ -31,6 +60,10 @@ export interface ExpenseDoc {
   cardId?: string;
   loanId?: string;
   installmentIndex?: number;
+  originalExpenseId?: string;
+  receiptKeys?: string[];
+  /** On report rows the displayed amount is already net of this credit. */
+  refundedAmount?: number;
   /** Present only on the 30 newest valid income/expense rows. */
   balanceAfterTransaction?: number;
   /** Local sync state; "failed" means the server rejected this row's mutation. */
@@ -326,28 +359,13 @@ export class LocalDataStore {
 
   // ── Expense writes ─────────────────────────────────────────────────────
 
-  async addExpense(data: {
-    amount: number;
-    title: string;
-    category: string[];
-    for: string[];
-    date: number;
-    cardId?: string;
-  }): Promise<ExpenseDoc> {
-    const saved = await this.storage.saveExpense({
-      ...data,
-      for: data.for,
-    });
+  async addExpense(data: ExpenseInput): Promise<ExpenseDoc> {
+    const saved = await this.storage.saveExpense(ledgerExpense(data));
 
     await this.queue.enqueue("expenses:createExpense", {
       token: this.userId,
       __localId: saved.id,
-      amount: saved.amount,
-      title: saved.title,
-      category: saved.category,
-      for: saved.for,
-      date: saved.date,
-      cardId: saved.cardId,
+      ...expensePayload(saved),
     });
 
     await this.refresh();
@@ -356,27 +374,15 @@ export class LocalDataStore {
 
   async updateExpense(
     id: string,
-    updates: {
-      amount: number;
-      title: string;
-      category: string[];
-      for: string[];
-      date: number;
-      cardId?: string;
-    },
+    updates: ExpenseInput,
   ): Promise<ExpenseDoc | null> {
-    const updated = await this.storage.updateExpense(id, updates);
+    const updated = await this.storage.updateExpense(id, ledgerExpense(updates));
     if (!updated) return null;
 
     await this.queue.enqueue("expenses:updateExpense", {
       token: this.userId,
       expenseId: id,
-      amount: updated.amount,
-      title: updated.title,
-      category: updated.category,
-      for: updated.for,
-      date: updated.date,
-      cardId: updated.cardId,
+      ...expensePayload(updated),
     });
 
     await this.refresh();
@@ -400,8 +406,7 @@ export class LocalDataStore {
   }
 
   async deleteExpense(id: string): Promise<boolean> {
-    await this.tombstoneIfSynced("expenses", id);
-    const deleted = await this.storage.deleteExpense(id);
+    const deleted = await this.storage.deleteExpense(id, () => this.tombstoneIfSynced("expenses", id));
     if (!deleted) return false;
 
     await this.queue.enqueue("expenses:deleteExpense", {
@@ -878,6 +883,8 @@ export class LocalDataStore {
     cardId: e.cardId,
     loanId: e.loanId,
     installmentIndex: e.installmentIndex,
+    originalExpenseId: e.originalExpenseId,
+    receiptKeys: e.receiptKeys,
     balanceAfterTransaction: e.balanceAfterTransaction,
     syncStatus: e.syncStatus,
   });

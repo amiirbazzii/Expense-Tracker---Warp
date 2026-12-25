@@ -218,6 +218,7 @@ class HydrationService {
     const ID_FIELDS = [
       "__localId",
       "expenseId",
+      "originalExpenseId",
       "incomeId",
       "cardId",
       "loanId",
@@ -290,7 +291,7 @@ class HydrationService {
       const key =
         keyByCloudId.get(cloudId) ??
         (localCollection[cloudId] ? cloudId : undefined);
-      const fields = this.toLocalFields(collection, doc, cardKeyByCloudId);
+      const fields = this.toLocalFields(collection, doc, cardKeyByCloudId, keyByCloudId);
 
       if (key === undefined) {
         // Unknown here — insert under the Convex id.
@@ -359,6 +360,7 @@ class HydrationService {
     collection: string,
     doc: any,
     cardKeyByCloudId?: Map<string, string>,
+    keyByCloudId?: Map<string, string>,
   ): Record<string, any> {
     // A transaction's cardId arrives as a Convex id; store the local key of
     // the card row instead, so every local reference uses one vocabulary.
@@ -378,6 +380,8 @@ class HydrationService {
         return {
           ...base,
           amount: doc.amount,
+          ...(doc.amount < 0 ? { refund: true } : {}),
+          originalExpenseId: keyByCloudId?.get(doc.originalExpenseId) ?? doc.originalExpenseId,
           title: doc.title,
           category: doc.category,
           for: doc.for,

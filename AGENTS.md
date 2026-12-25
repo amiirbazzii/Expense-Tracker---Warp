@@ -1,3 +1,17 @@
+## Versioning before every push
+
+Every push must include an app version increase, even for small fixes or documentation changes. Before pushing, compare the outgoing version with the version on the destination branch (or the base branch for a new branch). If it has not already increased, bump the patch version by default with `npm version patch --no-git-tag-version`, unless the user specified another version.
+
+Verify that `package.json`, the top-level version in `package-lock.json`, and `packages[""].version` in the lockfile all match. Include the version update in the commits being pushed. A retry of the same push does not need another bump.
+
+## Android update after every successful push
+
+After each successful push, run `adb devices -l` to check for the user's physical Android phone. If disconnected, skip the Android build and install. If the phone is offline or unauthorized, report that status. When multiple devices are present, target the user's phone by serial.
+
+With the phone connected and authorized, build a fresh APK with `npm run build:android` following `android/README.md`. Include the pushed changes and version, using the existing Android project, Convex deployment and signing key. Install the new build in place with `adb -s <serial> install -r android/app/build/outputs/apk/debug/app-debug.apk` to preserve app data.
+
+Verify the installed `dev.spendly.app` version against the pushed version and compare the installed APK's SHA-256 with the fresh build. Report the result alongside the push, including any build or installation failure.
+
 <!-- convex-ai-start -->
 
 This project uses [Convex](https://convex.dev) as its backend.

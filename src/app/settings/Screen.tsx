@@ -23,9 +23,11 @@ import { UserProfileSection } from "@/components/settings/UserProfileSection";
 import { PreferenceSelect } from "@/components/settings/PreferenceSelect";
 import { BackupBanner } from "@/components/settings/BackupBanner";
 import { ExportButton } from "@/components/settings/ExportButton";
+import { BankMessageSettings } from "@/components/settings/BankMessageSettings";
 import { SettingsCard } from "@/components/settings/SettingsCard";
 import { Button } from "@/components/Button";
 import { useUpdateAvailable, applyUpdate } from "@/lib/pwa/updateState";
+import { rejectionReason } from "@/lib/sync/rejectionReason";
 
 /** Plain-language label for a queued action, for the sync-problems list. */
 const ACTION_LABELS: Record<string, string> = {
@@ -46,13 +48,6 @@ const ACTION_LABELS: Record<string, string> = {
   transferFunds: "Card transfer",
   "userSettings:update": "Preferences",
 };
-
-/** The server's reason, without the Convex request/handler prefix. */
-function rejectionReason(error?: string): string {
-  if (!error) return "Rejected by the server.";
-  const match = error.match(/(?:ConvexError|Error):\s*(.+?)(?:\n|$)/);
-  return (match ? match[1] : error).trim().slice(0, 160);
-}
 
 export default function SettingsPage() {
   const { user, logout } = useAuth();
@@ -154,23 +149,22 @@ export default function SettingsPage() {
           {failedMutations.length > 0 && (
             <SettingsCard title="Needs attention">
               <div className="px-4 py-2 flex flex-col gap-3">
-                <p className="text-sm text-ink-primary">
-                  {failedMutations.length === 1
-                    ? "1 change was rejected by the server and is not saved online."
-                    : `${failedMutations.length} changes were rejected by the server and are not saved online.`}{" "}
-                  Retry to send them again, or discard them to remove the
-                  unsaved changes from this device.
-                </p>
-                <ul className="flex flex-col gap-1">
+                <ul className="flex flex-col gap-3">
                   {failedMutations.map((m) => (
-                    <li key={m.id} className="text-sm">
-                      <span className="font-medium text-ink-primary">
-                        {ACTION_LABELS[m.action] ?? m.action}
-                      </span>
-                      <span className="text-ink-secondary"> — {rejectionReason(m.lastError)}</span>
+                    <li key={m.id} className="text-sm leading-5">
+                      <p className="font-medium text-ink-primary">
+                        {m.action === "transferFunds" && m.payload?.fee > 0
+                          ? "Card transfer and fee" : ACTION_LABELS[m.action] ?? "Change"}
+                      </p>
+                      <p className="mt-1 text-ink-secondary">{rejectionReason(m)}</p>
                     </li>
                   ))}
                 </ul>
+                <p className="text-xs leading-5 text-ink-secondary">
+                  {failedMutations.length === 1
+                    ? "Retry sends this change again. Discard removes the unsynced change from this device."
+                    : `Retry sends all ${failedMutations.length} changes again. Discard removes all of them from this device.`}
+                </p>
                 <div className="flex gap-2">
                   <Button
                     size="small"
@@ -237,6 +231,8 @@ export default function SettingsPage() {
               options={[...CALENDAR_OPTIONS]}
             />
           </SettingsCard>
+
+          <BankMessageSettings />
 
           {/* Security Section (RecoveryCodeCard handles its own container now) */}
           <RecoveryCodeCard />

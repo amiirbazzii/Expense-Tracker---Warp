@@ -54,37 +54,10 @@ export function useCardTransfer(): UseCardTransferResult {
         cards.find((c) => c.cardId === fromCard)?.cardName || "Source";
       const toCardName =
         cards.find((c) => c.cardId === toCard)?.cardName || "Destination";
-      const now = Date.now();
-
-      const localExpense = await localStorageManager.saveExpense({
-        amount: transferAmount,
-        title: `Transfer to ${toCardName}`,
-        category: ["Card Transfer"],
-        for: [],
-        date: now,
-        cardId: fromCard,
+      await recordCardTransfer({
+        fromCard, toCard, fromCardName, toCardName, amount: transferAmount, date: Date.now(), token,
       });
-
-      const localIncome = await localStorageManager.saveIncome({
-        amount: transferAmount,
-        source: `Transfer from ${fromCardName}`,
-        category: "Card Transfer",
-        date: now,
-        cardId: toCard,
-      });
-
-      await mutationQueue.enqueue("transferFunds", {
-        token,
-        fromCardId: fromCard,
-        toCardId: toCard,
-        amount: transferAmount,
-        date: now,
-        localExpenseId: localExpense.id,
-        localIncomeId: localIncome.id,
-      });
-
-      await localDataStore.refresh();
-      toast.success("Transfer successful.");
+      toast.success("Transfer saved on this device.");
       resetTransfer();
     } catch (error: unknown) {
       const message =
@@ -108,4 +81,59 @@ export function useCardTransfer(): UseCardTransferResult {
     handleTransfer,
     resetTransfer,
   };
+}
+
+// One queue id covers the debit, credit and optional reportable fee.
+export async function recordCardTransfer({
+  fromCard, toCard, fromCardName, toCardName, amount, date, token, fee = 0,
+}: {
+  fromCard: string;
+  toCard: string;
+  fromCardName: string;
+  toCardName: string;
+  amount: number;
+  fee?: number;
+  date: number;
+  token: unknown;
+}) {
+  if (!fromCard || !toCard || fromCard === toCard || !Number.isFinite(amount) ||
+      amount <= 0 || !Number.isFinite(fee) || fee < 0) {
+    throw new Error("Invalid transfer details.");
+  }
+  const expense = await localStorageManager.saveExpense({
+    amount, title: `Transfer to ${toCardName}`, category: ["Card Transfer"],
+    for: [], date, cardId: fromCard,
+  });
+  let incomeId: string | undefined;
+  let feeId: string | undefined;
+  try {
+    const income = await localStorageManager.saveIncome({
+      amount, source: `Transfer from ${fromCardName}`, category: "Card Transfer",
+      date, cardId: toCard,
+    });
+    incomeId = income.id;
+    if (fee > 0) {
+      feeId = (await localStorageManager.saveExpense({
+        amount: fee, title: "Transfer fee", category: ["Bank fees"], for: [], date, cardId: fromCard,
+      })).id;
+    }
+    await mutationQueue.enqueue("transferFunds", {
+      token, fromCardId: fromCard, toCardId: toCard, amount, date, fee,
+      localExpenseId: expense.id, localIncomeId: incomeId,
+      ...(feeId ? { localFeeExpenseId: feeId } : {}),
+    });
+  } catch (error) {
+    await Promise.all([
+      localStorageManager.deleteExpense(expense.id),
+      incomeId && localStorageManager.deleteIncome(incomeId),
+      feeId && localStorageManager.deleteExpense(feeId),
+    ]);
+    throw error;
+  }
+  // Once queued, a failed refresh must not invite a second transfer.
+  try {
+    await localDataStore.refresh();
+  } catch {
+    toast.error("Transfer saved. Reopen the app to see it.");
+  }
 }

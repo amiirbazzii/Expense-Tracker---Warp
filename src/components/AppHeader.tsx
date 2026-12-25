@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { HeaderRow } from "@/components/HeaderRow";
 import { ArrowLeft } from "lucide-react";
 import { useSyncStatus } from "@/hooks/useSyncStatus";
+import { appLink } from "@/lib/appNavigation";
 
 const MAIN_PAGES: Record<string, string> = {
   "/dashboard": "Report",
@@ -26,6 +27,32 @@ function deriveTitleFromPath(pathname: string): string {
   return first.replace(/[-_]/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
 }
 
+function SyncDot({ pathname }: { pathname: string }) {
+  const status = useSyncStatus();
+  const look = {
+    synced: { className: "bg-sync-synced", title: "Synced" },
+    syncing: { className: "bg-sync-syncing", title: "Syncing changes…" },
+    offline: { className: "bg-sync-offline", title: "Offline — changes are saved on this device" },
+    attention: { className: "bg-sync-attention", title: "Sync needs attention. View details in Settings" },
+  }[status];
+
+  const dot = (
+    <span
+      className={`block w-2 h-2 rounded-full transition-colors duration-500 ${look.className}`}
+      title={look.title}
+      aria-label={look.title}
+      role="status"
+    />
+  );
+  if (status !== "attention" || pathname === "/settings") return dot;
+  return (
+    <a {...appLink("/settings")} aria-label={look.title}
+      className="flex h-11 w-11 -mx-4 items-center justify-center">
+      {dot}
+    </a>
+  );
+}
+
 export function AppHeader({
   title: overrideTitle,
   right,
@@ -42,28 +69,6 @@ export function AppHeader({
   const [usePngFallback, setUsePngFallback] = useState(false);
 
   if (isMain) {
-    // Main pages: logo + page name + sync status dot. Driven by the queue
-    // and engine events (useSyncStatus), not a poll; every state is visible so
-    // "not yet synced" and "needs attention" are never just an absent dot.
-    const SyncDot = () => {
-      const status = useSyncStatus();
-      const look = {
-        synced: { className: "bg-sync-synced", title: "Synced" },
-        syncing: { className: "bg-sync-syncing", title: "Syncing changes…" },
-        offline: { className: "bg-sync-offline", title: "Offline — changes are saved on this device" },
-        attention: { className: "bg-sync-attention", title: "Some changes were rejected — see Settings" },
-      }[status];
-
-      return (
-        <span
-          className={`block w-2 h-2 rounded-full transition-colors duration-500 ${look.className}`}
-          title={look.title}
-          aria-label={look.title}
-          role="status"
-        />
-      );
-    };
-
     return (
       <HeaderRow
         left={
@@ -95,7 +100,7 @@ export function AppHeader({
               </div>
             )}
             <h1 className="text-xl font-bold text-ink-primary pr-2">{title}</h1>
-            <SyncDot />
+            <SyncDot pathname={pathname} />
           </div>
         }
         right={right}

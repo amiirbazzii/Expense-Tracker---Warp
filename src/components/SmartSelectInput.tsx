@@ -1,5 +1,6 @@
 "use client";
 
+import { useAndroidBack } from "@/hooks/useAndroidBack";
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, PlusCircle } from 'lucide-react';
@@ -20,6 +21,7 @@ interface SmartSelectInputProps {
   className?: string;
   rightText?: string;
   rightIcon?: React.ReactNode;
+  suggestOnFocus?: boolean;
 }
 
 export const SmartSelectInput: React.FC<SmartSelectInputProps> = ({
@@ -36,6 +38,7 @@ export const SmartSelectInput: React.FC<SmartSelectInputProps> = ({
   className,
   rightText,
   rightIcon,
+  suggestOnFocus = false,
 }) => {
   const [inputValue, setInputValue] = useState('');
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -46,10 +49,28 @@ export const SmartSelectInput: React.FC<SmartSelectInputProps> = ({
   const debouncedSearchTerm = useDebounce(inputValue, 300);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const hasSearchTerm = Boolean(inputValue);
+
+  // In the Android review sheet the keyboard resizes the WebView after
+  // focus. The browser keeps the input visible but can hide its options.
+  useEffect(() => {
+    if (!suggestOnFocus || !isDropdownVisible) return;
+    const revealOptions = () => {
+      const menu = menuRef.current;
+      if (!menu || document.activeElement !== inputRef.current) return;
+      if (menu.getBoundingClientRect().bottom > window.innerHeight) {
+        containerRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    };
+    revealOptions();
+    window.addEventListener('resize', revealOptions);
+    return () => window.removeEventListener('resize', revealOptions);
+  }, [suggestOnFocus, isDropdownVisible, suggestions.length, hasSearchTerm]);
 
   useEffect(() => {
     const fetchAndSetSuggestions = async () => {
-      if (!debouncedSearchTerm) {
+      if (!debouncedSearchTerm && !suggestOnFocus) {
         setSuggestions([]);
         return;
       }
@@ -69,7 +90,7 @@ export const SmartSelectInput: React.FC<SmartSelectInputProps> = ({
     if (isDropdownVisible) {
       fetchAndSetSuggestions();
     }
-  }, [debouncedSearchTerm, fetchSuggestions, value, isDropdownVisible]);
+  }, [debouncedSearchTerm, fetchSuggestions, value, isDropdownVisible, suggestOnFocus]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -88,11 +109,12 @@ export const SmartSelectInput: React.FC<SmartSelectInputProps> = ({
     onChange(newValues);
     setInputValue('');
     setSuggestions([]);
-    if (!multiple) {
+    if (!multiple || suggestOnFocus) {
       setDropdownVisible(false);
     }
-    inputRef.current?.focus();
-  }, [multiple, value, onChange]);
+    if (suggestOnFocus) inputRef.current?.blur();
+    else inputRef.current?.focus();
+  }, [multiple, value, onChange, suggestOnFocus]);
 
   const handleCreateNew = async () => {
     if (!inputValue.trim() || !onCreateNew) return;
@@ -154,6 +176,7 @@ export const SmartSelectInput: React.FC<SmartSelectInputProps> = ({
   };
 
   const wouldCreateNew = onCreateNew && inputValue && !suggestions.some(s => s.toLowerCase() === inputValue.toLowerCase());
+  useAndroidBack(isDropdownVisible && (suggestions.length > 0 || !!wouldCreateNew), () => setDropdownVisible(false));
 
   const renderSuggestionHighlight = (suggestion: string) => {
     const index = suggestion.toLowerCase().indexOf(inputValue.toLowerCase());
@@ -191,8 +214,8 @@ export const SmartSelectInput: React.FC<SmartSelectInputProps> = ({
           {value.map((item, i) => (
             <span key={`${name}-chip-${item}-${i}`} className="flex items-center gap-1.5 max-w-full bg-surface-hover text-ink-primary text-sm font-medium px-2 py-1 rounded-md">
               <span className="min-w-0 break-words">{item}</span>
-              {multiple && (
-                <button type="button" onClick={() => handleRemove(item)} className="shrink-0 text-ink-tertiary hover:text-ink-primary">
+              {(multiple || suggestOnFocus) && (
+                <button type="button" aria-label={`Remove ${item}`} onClick={() => handleRemove(item)} className="shrink-0 text-ink-tertiary hover:text-ink-primary">
                   <X size={14} />
                 </button>
               )}
@@ -220,6 +243,7 @@ export const SmartSelectInput: React.FC<SmartSelectInputProps> = ({
       <AnimatePresence>
         {isDropdownVisible && (suggestions.length > 0 || wouldCreateNew) && (
           <motion.div
+            ref={menuRef}
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
