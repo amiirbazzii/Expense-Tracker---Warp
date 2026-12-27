@@ -6,10 +6,12 @@ import { relative, join } from "node:path";
 import { zipSync } from "fflate";
 
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
-const { versionCode, minVersionCode } = JSON.parse(readFileSync("android/release.json", "utf8"));
+const { versionCode, advertisedVersionCode, minVersionCode } = JSON.parse(readFileSync("android/release.json", "utf8"));
 const deployment = process.env.NEXT_PUBLIC_CONVEX_URL;
-if (!deployment || !Number.isInteger(minVersionCode) || !Number.isInteger(versionCode) ||
-    minVersionCode < 1 || versionCode < minVersionCode) throw Error("Invalid Android release settings");
+if (!deployment || ![minVersionCode, advertisedVersionCode, versionCode].every(Number.isInteger) ||
+    minVersionCode < 1 || advertisedVersionCode < minVersionCode || advertisedVersionCode > versionCode) {
+  throw Error("Invalid Android release settings");
+}
 
 const entries = {};
 for (const file of readdirSync("out", { recursive: true, withFileTypes: true })) {
@@ -25,5 +27,6 @@ const archive = zipSync(entries, { level: 6 });
 const sha256 = createHash("sha256").update(archive).digest("hex");
 mkdirSync("public/android-web", { recursive: true });
 writeFileSync(`public/android-web/${sha256}.zip`, archive);
+// Older clients offer a GitHub download whenever the manifest advertises a newer APK.
 writeFileSync("public/android-web/release.json",
-  JSON.stringify({ version, versionCode, minVersionCode, deployment, sha256 }));
+  JSON.stringify({ version, versionCode: advertisedVersionCode, minVersionCode, deployment, sha256 }));

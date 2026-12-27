@@ -1,6 +1,7 @@
 package dev.spendly.app;
 
 import android.Manifest;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -15,6 +16,7 @@ import android.provider.Settings;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.animation.LinearInterpolator;
 import android.window.OnBackInvokedDispatcher;
 import android.webkit.WebMessage;
 import android.webkit.WebMessagePort;
@@ -27,6 +29,7 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -43,9 +46,15 @@ public final class MainActivity extends Activity {
     private long nextCheck;
     private int availableApk;
     private FrameLayout container;
+    private int barColor;
+    private boolean dimmed;
+    private ValueAnimator barFade;
     private WebView web;
     private WebMessagePort port;
     private SharedPreferences consent;
+    private BankAlerts alerts;
+    private String session;
+    private final ArrayList<String> targets = new ArrayList<>();
     private String account;
     private String requesting;
     private String failedAccount;
@@ -60,6 +69,13 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         consent = getSharedPreferences("sms-consent", MODE_PRIVATE);
+        alerts = new BankAlerts(this);
+        if (state == null) {
+            enqueueReview(getIntent());
+        } else {
+            ArrayList<String> saved = state.getStringArrayList("pendingReviews");
+            if (saved != null) targets.addAll(saved);
+        }
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
@@ -98,6 +114,23 @@ public final class MainActivity extends Activity {
         });
     }
 
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putStringArrayList("pendingReviews", new ArrayList<>(targets));
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (enqueueReview(intent) && targets.size() == 1) refresh();
+    }
+
+    private boolean enqueueReview(Intent intent) {
+        String id = alerts.target(intent);
+        if (id == null || targets.contains(id) || targets.size() >= 8) return false;
+        targets.add(id);
+        return true;
+    }
+
     // API 26–32 only. Gestures on 33+ use OnBackInvokedDispatcher above.
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed() {
@@ -111,14 +144,41 @@ public final class MainActivity extends Activity {
         });
     }
 
+    // Keep the system insets in step with BottomSheet's 200 ms linear fade.
+    // Restart from the displayed color on a fast dismissal or stacked sheet.
+    private void updateBars(int color, boolean temporary) {
+        if (barFade != null) barFade.cancel();
+        boolean animate = temporary || dimmed;
+        dimmed = temporary;
+        if (!animate || color == barColor) {
+            applyBars(color);
+            return;
+        }
+        int from = barColor;
+        barFade = ValueAnimator.ofFloat(0f, 1f);
+        barFade.setDuration(200);
+        barFade.setInterpolator(new LinearInterpolator());
+        barFade.addUpdateListener(animation -> {
+            float t = animation.getAnimatedFraction();
+            applyBars(Color.rgb(
+                Math.round(Color.red(from) * (1 - t) + Color.red(color) * t),
+                Math.round(Color.green(from) * (1 - t) + Color.green(color) * t),
+                Math.round(Color.blue(from) * (1 - t) + Color.blue(color) * t)));
+        });
+        barFade.start();
+    }
+
     @SuppressWarnings("deprecation")
     private void applyBars(int color) {
+        int previous = barColor;
+        barColor = color;
         container.setBackgroundColor(color);
-        boolean light = Color.luminance(color) > 0.5;
         if (Build.VERSION.SDK_INT < 35) {
             getWindow().setStatusBarColor(color);
             getWindow().setNavigationBarColor(color);
         }
+        boolean light = Color.luminance(color) > 0.18;
+        if (previous != 0 && light == (Color.luminance(previous) > 0.18)) return;
         if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
         if (Build.VERSION.SDK_INT >= 30) {
             int flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
@@ -188,6 +248,7 @@ public final class MainActivity extends Activity {
     private void disconnect() {
         cancelScan();
         account = null;
+        session = null;
         if (port != null) port.close();
         port = null;
     }
@@ -196,8 +257,8 @@ public final class MainActivity extends Activity {
         return checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED;
     }
 
-    private boolean enabled() {
-        return account != null && account.equals(consent.getString("account", null)) && hasPermission();
+    private boolean enabled(String user) {
+        return user != null && user.equals(consent.getString("account", null)) && hasPermission();
     }
 
     private void handle(JSONObject message) throws JSONException {
@@ -210,23 +271,42 @@ public final class MainActivity extends Activity {
             }
             if (!hex.matches("#[a-fA-F0-9]{6}")) return;
             int color = Color.parseColor(hex);
-            applyBars(color);
-            getPreferences(MODE_PRIVATE).edit().putInt("bars", color).apply();
+            boolean temporary = message.optBoolean("temporary");
+            updateBars(color, temporary);
+            // A cold start must never inherit the previous sheet's scrim.
+            if (!temporary) getPreferences(MODE_PRIVATE).edit().putInt("bars", color).apply();
+            return;
+        }
+        if (action.equals("signedOut")) {
+            session = account = null;
+            targets.clear();
+            alerts.disable();
+            refresh();
             return;
         }
         String user = message.getString("user");
         if (!user.matches("[a-zA-Z0-9_-]{1,128}")) return;
+        if (action.equals("session")) {
+            if (account != null && !user.equals(account)) account = null;
+            session = user;
+            if (alerts.owner() != null && !user.equals(alerts.owner())) {
+                targets.clear();
+                alerts.disable();
+            }
+            if (!targets.isEmpty() || (cacheOwner != null && !user.equals(cacheOwner))) refresh();
+            return;
+        }
         if (action.equals("open") || action.equals("status")) {
             account = user;
             statusOnly = action.equals("status");
             refresh();
             return;
         }
-        if (!user.equals(account)) return;
+        if (!user.equals(account) && !(action.equals("handled") && user.equals(session))) return;
         switch (action) {
             case "close":
-                cancelScan();
                 account = null;
+                refresh();
                 break;
             case "enable":
                 if (!foreground || requesting != null) break;
@@ -244,6 +324,43 @@ public final class MainActivity extends Activity {
                         else requestPermissions(new String[]{Manifest.permission.READ_SMS}, 1);
                     }).show();
                 break;
+            case "alertsOn":
+                if (!foreground || !enabled(user) || requesting != null) break;
+                new AlertDialog.Builder(this)
+                    .setTitle("Notify me about bank messages?")
+                    .setMessage("Spendly will check new SMS on this phone, even when the app is closed. " +
+                        "Alerts hide the message, bank, card and amount. Only transactions you save enter your records.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Allow alerts", (dialog, button) -> {
+                        if (!user.equals(account) || !enabled(user)) return;
+                        alerts.enable(user);
+                        ArrayList<String> permissions = new ArrayList<>();
+                        if (checkSelfPermission(Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED)
+                            permissions.add(Manifest.permission.RECEIVE_SMS);
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                            permissions.add(Manifest.permission.POST_NOTIFICATIONS);
+                        if (permissions.isEmpty()) refresh();
+                        else requestPermissions(permissions.toArray(new String[0]), 2);
+                    }).show();
+                break;
+            case "alertsOff":
+                if (user.equals(alerts.owner())) {
+                    targets.clear();
+                    alerts.disable();
+                }
+                refresh();
+                break;
+            case "alertSettings":
+                if (!foreground) break;
+                if (checkSelfPermission(Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) {
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName())));
+                } else {
+                    startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                }
+                break;
             case "settings":
                 if (foreground && !hasPermission()) {
                     startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -251,7 +368,11 @@ public final class MainActivity extends Activity {
                 }
                 break;
             case "disable":
-                if (user.equals(consent.getString("account", null))) consent.edit().remove("account").apply();
+                if (user.equals(consent.getString("account", null))) {
+                    targets.clear();
+                    alerts.disable();
+                    consent.edit().remove("account").apply();
+                }
                 if (user.equals(failedAccount)) failedAccount = null;
                 refresh();
                 break;
@@ -259,16 +380,20 @@ public final class MainActivity extends Activity {
                 if (statusOnly) refresh(true);
                 break;
             case "handled":
-                if (!enabled()) break;
+                if (!enabled(user)) break;
                 JSONArray ids = message.has("ids") ? message.getJSONArray("ids")
                     : new JSONArray().put(message.getString("id"));
-                SharedPreferences.Editor editor = handled().edit();
+                SharedPreferences.Editor editor = handled(user).edit();
                 for (int i = 0; i < ids.length(); i++) {
                     String id = ids.getString(i);
                     if (!id.matches("[0-9]{1,19}-[0-9]{1,16}")) return;
                     long now = System.currentTimeMillis();
                     editor.putLong(id, now);
-                    for (String copy : copies.getOrDefault(id, Collections.emptyList())) editor.putLong(copy, now);
+                    alerts.cancel(id);
+                    for (String copy : copies.getOrDefault(id, Collections.emptyList())) {
+                        editor.putLong(copy, now);
+                        alerts.cancel(copy);
+                    }
                 }
                 editor.apply();
                 refresh();
@@ -279,18 +404,20 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] grants) {
         super.onRequestPermissionsResult(code, permissions, grants);
         if (code == 1) finishRequest();
+        if (code == 2) refresh();
     }
 
     private void finishRequest() {
         if (requesting != null && requesting.equals(account)) {
+            if (!requesting.equals(alerts.owner())) alerts.disable();
             consent.edit().putString("account", requesting).apply();
             refresh();
         }
         requesting = null;
     }
 
-    private SharedPreferences handled() {
-        return getSharedPreferences("sms-handled-" + account, MODE_PRIVATE);
+    private SharedPreferences handled(String user) {
+        return getSharedPreferences("sms-handled-" + user, MODE_PRIVATE);
     }
 
     private void cancelScan() {
@@ -304,52 +431,72 @@ public final class MainActivity extends Activity {
 
     private void refresh(boolean retry) {
         cancelScan();
-        if (account == null || !account.equals(cacheOwner) || !enabled()) {
+        // A tap can arrive on any screen, or before authentication has hydrated.
+        // Only the scoped session listener can request a review outside Add.
+        String review = targets.isEmpty() ? null : targets.get(0);
+        String user = review != null ? session : account;
+        String active = user != null ? user : session;
+        if (active == null || !active.equals(cacheOwner) || !enabled(active)) {
             cacheOwner = null;
             cache = null;
             copies = Collections.emptyMap();
         }
-        if (!foreground || port == null || account == null) return;
-        if (!enabled()) {
-            send(account.equals(consent.getString("account", null)) ? "denied" : "off", new SmsInbox());
+        if (!foreground || port == null || user == null) return;
+        if (review != null && (!user.equals(alerts.owner()) || !alerts.allowed())) {
+            targets.clear();
+            refresh();
             return;
         }
-        // Visiting Settings does not read the inbox. Only an explicit retry scans here.
-        if (statusOnly && !retry) {
-            send(account.equals(failedAccount) ? "error" : "ready", new SmsInbox());
+        if (!enabled(user)) {
+            send(user, user.equals(consent.getString("account", null)) ? "denied" : "off", new SmsInbox(), false);
+            return;
+        }
+        if (review == null && statusOnly && !retry) {
+            send(user, user.equals(failedAccount) ? "error" : "ready", new SmsInbox(), false);
             return;
         }
         int current = generation;
-        SharedPreferences handled = handled();
+        SharedPreferences handled = handled(user);
         if (cache == null) {
-            cacheOwner = account;
+            cacheOwner = user;
             cache = new BankScan.Cache();
         }
         BankScan.Cache snapshot = cache;
         scan = reader.submit(() -> {
             try {
-                SmsInbox rows = SmsInbox.read(getContentResolver(), handled, snapshot);
+                SmsInbox rows = SmsInbox.read(getContentResolver(), handled, snapshot, review);
                 runOnUiThread(() -> {
-                    if (current != generation || !enabled()) return;
+                    if (current != generation || !enabled(user)) return;
                     failedAccount = null;
                     copies = rows.copies;
-                    send("ready", statusOnly ? new SmsInbox() : rows);
+                    if (review != null) {
+                        targets.remove(0);
+                        send(user, "ready", rows, true);
+                        if (!targets.isEmpty()) {
+                            refresh();
+                            return;
+                        }
+                    }
+                    if (user.equals(account)) send(user, "ready", statusOnly ? new SmsInbox() : rows, false);
                 });
             } catch (RuntimeException | JSONException error) {
                 runOnUiThread(() -> {
                     if (current != generation) return;
                     boolean allowed = hasPermission();
-                    failedAccount = allowed ? account : null;
-                    send(allowed ? "error" : "denied", new SmsInbox());
+                    failedAccount = allowed ? user : null;
+                    targets.clear();
+                    send(user, allowed ? "error" : "denied", new SmsInbox(), review != null);
                 });
             }
         });
     }
 
-    private void send(String status, SmsInbox inbox) {
+    private void send(String user, String status, SmsInbox inbox, boolean review) {
         try {
-            JSONObject reply = new JSONObject().put("user", account).put("status", status).put("rows", inbox.rows)
-                .put("extraIncome", inbox.extraIncome).put("extraExpenses", inbox.extraExpenses);
+            JSONObject reply = new JSONObject().put("user", user).put("status", status).put("rows", inbox.rows)
+                .put("extraIncome", inbox.extraIncome).put("extraExpenses", inbox.extraExpenses)
+                .put("alerts", alerts.status(user));
+            if (review) reply.put("reviewId", inbox.reviewId == null ? JSONObject.NULL : inbox.reviewId);
             port.postMessage(new WebMessage(reply.toString()));
         } catch (JSONException error) {
             throw new IllegalStateException(error);
@@ -373,6 +520,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (barFade != null) barFade.cancel();
         disconnect();
         reader.shutdownNow();
         updates.shutdownNow();

@@ -357,6 +357,8 @@ The Android WebView uses the same client screens, offline data stores and Convex
 
 `MainActivity` owns Back gestures, system bars and the origin-scoped message port. Bank message review is opt-in. The native reader parses recent SMS locally on a background thread. The web client receives structured suggestions and uses existing offline mutations for confirmed transactions. Message bodies and balances stay in the reader. Settings requests status without starting a scan.
 
+Android build 14 adds a separate per-account opt-in for new transaction alerts. The permission-protected `BankMessageReceiver` matches an incoming delivery to its inbox row and reuses `BankScan` to exclude ignored and already handled receipts. `BankAlerts` posts a private notification with a single-use opaque URI. A tap opens `MainActivity`, which checks consent and the active session and rescans before passing the selected pending row to `BankAlertBridge`. The shared review sheet uses the same offline forms as Add. No transaction is recorded until the user confirms. Older hosts omit the alert fields and keep their existing suggestions flow.
+
 ### 6.5 PWA / service worker / caching strategy
 
 Built with `next-pwa` (Workbox) — configuration lives in `next.config.js`

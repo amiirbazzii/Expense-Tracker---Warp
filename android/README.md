@@ -5,7 +5,8 @@ Spendly opens at `/add` with the same Convex deployment and storage origin as th
 ## Publishing updates
 
 - **Web changes** — bump the package version and deploy with `npm run build`. The command first exports the Android client, then builds the browser PWA with `/android-web/release.json` and the matching SHA-256-named ZIP in public assets. The browser service worker excludes both. Keep `NEXT_PUBLIC_CONVEX_URL` exported in the build environment.
-- **Android changes** — increment `versionCode` in `android/release.json` for native releases, including reader, permission and launcher changes. Keep `minVersionCode` at the oldest compatible bridge. Raise it if the new web client requires new native functionality. Build with the same signing key and attach the APK to the latest [GitHub release](https://github.com/amiirbazzii/Expense-Tracker---Warp/releases/latest) before announcing that version code on the Worker. The dialog opens the release in the browser. Installation requires user confirmation. An APK built with a different key cannot update the installation in place.
+- **Android changes** — increment `versionCode` in `android/release.json` for native builds, including reader, permission and launcher changes. Keep `minVersionCode` at the oldest compatible bridge. Leave `advertisedVersionCode` unchanged for privately installed builds so older clients can receive compatible web updates without a download prompt.
+- **Public APK releases** — build with the same signing key and attach the APK to the latest [GitHub release](https://github.com/amiirbazzii/Expense-Tracker---Warp/releases/latest) before raising `advertisedVersionCode` to that APK's version code. Raise `minVersionCode` only if the new web client requires new native functionality. The dialog opens the release in the browser. Installation requires user confirmation. An APK built with a different key cannot update the installation in place.
 - **Rollout** — Android checks on launch and on foreground returns at least 15 minutes apart. Compatible web updates activate automatically on the next fresh Activity, leaving open forms intact. An incompatible release keeps the previous client running and offers the Android update. If a web rollback is needed, publish the corrected assets with a higher package version.
 
 The production HTTPS Worker is trusted to publish web code with access to the same scoped message port as the bundled client. Protect deployment access accordingly. The digest checks the download against that origin’s manifest. The host rejects redirects and a mismatched Convex deployment. It stages one bounded archive in private storage and serves each WebView entirely from one local version. A failed download leaves the previous version usable. The APK remains the fallback if the saved archive is corrupt.
@@ -20,7 +21,7 @@ Use JDK 21, Android SDK platform 37, build tools 36.0.0 and a configured `ANDROI
 npm ci
 npm run build:android
 (cd android && ./gradlew testDebugUnitTest)
-npm test -- --runInBand tests/bank-expenses.test.tsx
+npm test -- --runInBand tests/bank-expenses.test.tsx tests/bank-alerts.test.tsx
 ```
 
 The test APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Gradle can use cached dependencies with `cd android && ./gradlew --offline testDebugUnitTest assembleDebug` after `npm run build:android-web`. Keep the same signing key when updating an existing installation.
@@ -34,6 +35,16 @@ Use an isolated test account and synthetic messages for write tests.
 3. Check the newest-first rail on both tabs. Open a suggestion to review the amount, card, receipt date and title or source. Fill in any missing fields. Choose a category and optionally add **For** on expenses or notes on income. **Last used** offers the categories from the most recent matching saved title or source in local history. Tap to apply them. Refunds prefill an editable **Refund** category.
 4. Close the sheet and reopen it. Closing leaves the suggestion pending. **Dismiss without saving** hides that message. **Dismiss all** asks for confirmation and hides the current tab’s pending messages, including those beyond the visible limit. It preserves new arrivals and the other tab. The entire rail disappears when the tab has no pending suggestions. It returns on the next scan with new matching messages.
 5. Review a **Possible transfer** from either tab. Confirming queues a single transfer, using the debit time for both sides, and hides both suggestions. Use **Review as expense** or **Review as income** to handle a false match individually. Reopen the app to check that saved and dismissed suggestions stay hidden.
+
+## Transaction alerts
+
+Android build 14 adds **Settings → Bank messages → Transaction alerts**. Turn on **Suggestions** first, then opt in to alerts and allow Android’s requested permissions. This switch is hidden on older APKs. The web update alone cannot add an Android SMS receiver. If alerts are blocked, use **Allow access in Android settings** to check permissions and the **Bank transactions** channel.
+
+A new, recognized bank SMS can trigger a private notification for an expense, income, refund or possible transfer. Tapping the notification opens the same review sheet inside Spendly over the current screen. The user can edit the fields and save, dismiss the suggestion, or go back to leave it pending. The alert itself never changes a balance. Existing messages do not trigger a batch of notifications on opt-in. New alerts stop when the user signs out, changes accounts, or turns off alerts or suggestions.
+
+For a delivery test, use an Android emulator with an isolated account. Send a synthetic bank SMS to the emulator while Spendly is in the background. Confirm that one notification appears, with no amount, bank, card or message body. Tap it, check the prefilled sheet and press Back. Repeat with the app process stopped normally and with two different messages. Saving or dismissing an item from Add should also remove its alert. Test a one-time code, a repeated receipt and a blocked channel separately. None should produce an extra alert.
+
+The receiver checks the new delivery against the local inbox. If Android delays or blocks the broadcast, or the SMS app has not stored an exact match after short retries, the normal suggestions scan can still pick up the receipt later. Notifications expire after one day. Spendly keeps local IDs and random single-use tap tokens for deduplication, pruning expired entries on the next notification and clearing them when alerts are turned off.
 
 ## Recognition and limits
 

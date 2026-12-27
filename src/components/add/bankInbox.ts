@@ -62,6 +62,8 @@ const candidate = z.object({
 const response = z.object({
   user: z.string(),
   status: z.enum(["off", "denied", "ready", "error"]),
+  alerts: z.enum(["on", "off", "blocked"]).optional(),
+  reviewId: identifier.nullable().optional(),
   extraIncome: z.array(identifier).default([]),
   extraExpenses: z.array(identifier).default([]),
   rows: z.array(candidate).max(300).transform(rows =>

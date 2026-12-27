@@ -28,7 +28,7 @@ export function useBankMessages(mode: "open" | "status") {
     if (!port || !user) return;
     const onMessage = (event: MessageEvent<string>) => {
       const next = readInbox(event.data, user);
-      if (next) setResponse(next);
+      if (next && next.reviewId === undefined) setResponse(next);
     };
     port.addEventListener("message", onMessage);
     port.start();
@@ -39,7 +39,7 @@ export function useBankMessages(mode: "open" | "status") {
     };
   }, [mode, port, user]);
 
-  const send = (action: "settings" | "enable" | "disable" | "retry") => {
+  const send = (action: "settings" | "enable" | "disable" | "retry" | "alertsOn" | "alertsOff" | "alertSettings") => {
     port?.postMessage(JSON.stringify({ action, user }));
   };
 

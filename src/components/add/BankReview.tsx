@@ -4,8 +4,9 @@ import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { type ComponentProps, useMemo, useState } from "react";
 import type { ExpenseDoc } from "@/lib/store";
 import { format } from "date-fns";
-import { ArrowDownUp } from "lucide-react";
+import { ArrowDownUp, ArrowDownLeft, ArrowUpRight, Undo2 } from "lucide-react";
 import { toast } from "sonner";
+import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 import { CurrencyInput } from "@/components/CurrencyInput";
 import { CardSelect } from "./CardSelect";
@@ -32,6 +33,25 @@ type ReviewProps = ReviewFields & {
   onDone: (ids: string[]) => void;
 };
 
+export function BankReviewSheet({ row, transfer, onClose, ...fields }: Omit<ReviewProps, "row"> & {
+  row?: BankRow;
+  transfer?: Transfer;
+  onClose: () => void;
+}) {
+  const title = row?.detail === "refund" ? "Review refund" : transfer ? "Review transaction" :
+    row?.kind === "income" ? "Review income" : "Review expense";
+  return (
+    <BottomSheet open={!!row} onClose={onClose} title={title}
+      contentClassName="max-h-[min(78dvh,740px)] overflow-y-auto overscroll-contain px-4 pt-3 pb-6">
+      {row && (
+        <div data-bank-review={row.id}>
+          <BankReview key={row.id} row={row} transfer={transfer} {...fields} />
+        </div>
+      )}
+    </BottomSheet>
+  );
+}
+
 export function BankReview({ transfer, ...props }: ReviewProps & { transfer?: Transfer }) {
   const { row, onDone } = props;
   const { settings } = useSettings();
@@ -47,10 +67,24 @@ export function BankReview({ transfer, ...props }: ReviewProps & { transfer?: Tr
   }
 
   const amount = settings?.currency === "IRR" ? row.amount : undefined;
+  const refund = row.detail === "refund";
+  const Direction = refund ? Undo2 : income ? ArrowDownLeft : ArrowUpRight;
   return (
     <>
-      <div className="mb-4 text-sm text-ink-secondary">
-        <p className="font-medium text-ink-primary">{bankLabel(row)} · {format(row.date, "HH:mm")}</p>
+      <div className="mb-3 text-sm text-ink-secondary">
+        <div className="flex items-center gap-3 rounded-2xl border border-border-subtle bg-surface-app p-3">
+          <span className={`grid size-10 shrink-0 place-items-center rounded-full ${income || refund
+            ? "bg-ink-success/10 text-ink-success" : "bg-ink-link/10 text-ink-link"}`}>
+            <Direction size={22} strokeWidth={2.2} aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold text-ink-primary" dir="auto">{bankLabel(row)}</p>
+            <time className="text-xs tabular-nums" dateTime={new Date(row.date).toISOString()}>
+              {formatDate(row.date, settings?.calendar ?? "gregorian")} · {format(row.date, "HH:mm")}
+            </time>
+          </div>
+          <span className="text-xs font-medium">{refund ? "Refund" : income ? "Income" : "Expense"}</span>
+        </div>
         {canEnterOtherSide && (
           <button type="button" className="min-h-11 font-medium text-ink-link"
             onClick={() => setMode("manual")}>Review as transfer</button>

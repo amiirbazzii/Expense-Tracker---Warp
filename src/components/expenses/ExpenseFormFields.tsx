@@ -53,7 +53,7 @@ export function ExpenseFormFields({
   onManageCategories,
 }: ExpenseFormFieldsProps) {
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form onSubmit={onSubmit} className={review ? "space-y-3" : "space-y-4"}>
       <CurrencyInput
         aria-label="Amount"
         value={form.amount}

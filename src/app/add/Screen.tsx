@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useEffect, useMemo, Suspense, useCallback } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { motion } from "framer-motion";
-import { toast } from "sonner";
 import { BottomNav } from "@/components/BottomNav";
 import AppHeader from "@/components/AppHeader";
 import { SmartSelectInput } from "@/components/SmartSelectInput";
@@ -31,7 +30,7 @@ import { Input } from "@/components/Input";
 import { Button } from "@/components/Button";
 import { CardSelect } from "@/components/add/CardSelect";
 import { BankSuggestions } from "@/components/add/BankSuggestions";
-import { useLocalData } from "@/hooks/useLocalData";
+import { useTransactionOptions } from "@/hooks/useTransactionOptions";
 import { localDataStore, type ExpenseDoc, type IncomeDoc } from "@/lib/store";
 import { useExpenseForm } from "@/hooks/useExpenseForm";
 import { useIncomeForm } from "@/hooks/useIncomeForm";
@@ -87,22 +86,10 @@ function AddTransactionContent() {
   const { deleteWithUndo: deleteIncome, filterPending: filterIncomes } =
     useDeleteWithUndo<IncomeDoc>((id) => localDataStore.deleteIncome(id), "Income");
 
-  const { categories, forValues, cards: localCards, expenses: localExpenses, income: localIncome } =
-    useLocalData();
-
-  const cards = useMemo(() => localCards.map(c => ({
-    _id: c.cardId,
-    name: c.cardName,
-    isArchived: c.isArchived,
-  })), [localCards]);
-
-  const incomeCategories = useMemo(
-    () => [...new Set([
-      ...categories.filter(c => c.type === "income").map(c => c.name),
-      ...localIncome.map(i => i.category),
-    ].filter(name => name && name !== "Card Transfer"))],
-    [categories, localIncome],
-  );
+  const {
+    cards, activeCards, localExpenses, localIncome, catSuggestions, createCategory,
+    incomeCatSuggestions, createIncomeCategory, forSuggestions, createForValue,
+  } = useTransactionOptions();
 
   const {
     data: expenses,
@@ -120,8 +107,6 @@ function AddTransactionContent() {
     goToNextMonth: nextIncMonth,
   } = useTimeFramedData(localIncome);
 
-  const activeCards = useMemo(() => cards.filter(c => !c.isArchived), [cards]);
-
   const firstCardId = activeCards[0]?._id;
   useEffect(() => {
     if (firstCardId) {
@@ -129,55 +114,6 @@ function AddTransactionContent() {
       if (!incomeForm.cardId) setIncomeField("cardId", firstCardId);
     }
   }, [firstCardId, expenseForm.cardId, incomeForm.cardId, setExpenseField, setIncomeField]);
-
-  const catSuggestions = useCallback(
-    async (q: string) =>
-      categories
-        ?.filter((c) => c.type !== "income" && c.name !== "Card Transfer" && c.name.toLowerCase().includes(q.toLowerCase()))
-        .map((c) => c.name) ?? [],
-    [categories],
-  );
-
-  const createCategory = useCallback(async (name: string) => {
-    try {
-      await localDataStore.addCategory(name);
-    } catch (e) {
-      toast.error("Failed to create category.");
-      console.error(e);
-    }
-  }, []);
-
-  const createIncomeCategory = useCallback(async (name: string) => {
-    try {
-      await localDataStore.addCategory(name, "income");
-    } catch (e) {
-      toast.error("Failed to create income category.");
-      console.error(e);
-    }
-  }, []);
-
-  const forSuggestions = useCallback(
-    async (q: string) =>
-      forValues
-        ?.filter((f) => f.value.toLowerCase().includes(q.toLowerCase()))
-        .map((f) => f.value) ?? [],
-    [forValues],
-  );
-
-  const createForValue = useCallback(async (value: string) => {
-    try {
-      await localDataStore.addForValue(value);
-    } catch (e) {
-      toast.error("Failed to add 'for' value.");
-      console.error(e);
-    }
-  }, []);
-
-  const incomeCatSuggestions = useCallback(
-    async (q: string) =>
-      incomeCategories.filter((c) => c.toLowerCase().includes(q.toLowerCase())),
-    [incomeCategories],
-  );
 
   const cardMap: Record<string, string> = {};
   cards.forEach((c) => {

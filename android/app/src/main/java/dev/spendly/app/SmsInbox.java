@@ -21,16 +21,47 @@ final class SmsInbox {
 
     // Return only messages containing a currency or balance marker. Sender
     // and header recognition run locally, including for numeric shortcodes.
-    private static final String FILTER = "date >= ? AND (body LIKE '%ریال%' OR body LIKE '%ريال%' " +
-        "OR body LIKE '%توم%' OR body LIKE '%﷼%' OR body LIKE '%IRR%' OR body LIKE '%مانده%' " +
-        "OR body LIKE '%موجود%' OR body LIKE '%قابل برداشت%' OR body LIKE '%اعتبار باقی%')";
+    private static final String[] MARKERS = {
+        "ریال", "ريال", "توم", "﷼", "IRR", "مانده", "موجود", "قابل برداشت", "اعتبار باقی"
+    };
+    private static final String FILTER = "date >= ? AND (body LIKE '%" +
+        String.join("%' OR body LIKE '%", MARKERS) + "%')";
 
     final JSONArray rows = new JSONArray();
     final JSONArray extraIncome = new JSONArray();
     final JSONArray extraExpenses = new JSONArray();
     final Map<String, List<String>> copies = new HashMap<>();
 
-    static SmsInbox read(ContentResolver resolver, SharedPreferences handled, BankScan.Cache cache) throws JSONException {
+    String reviewId;
+
+    // Match the provider filter before starting any query for an incoming SMS.
+    static boolean mayMatch(String body) {
+        String text = body.toUpperCase(java.util.Locale.ROOT);
+        for (String marker : MARKERS) if (text.contains(marker)) return true;
+        return false;
+    }
+
+    // The provider can normalize line breaks while storing multipart messages.
+    static String findDelivery(ContentResolver resolver, String sender, String body, long received) {
+        String text = body.replace("\r", "");
+        try (Cursor cursor = resolver.query(Sms.Inbox.CONTENT_URI, COLUMNS, FILTER,
+                new String[]{Long.toString(received - 60_000L)}, "date DESC, _id DESC")) {
+            if (cursor == null) return null;
+            while (cursor.moveToNext()) {
+                String stored = cursor.getString(3);
+                if (stored != null && sender.equals(cursor.getString(2)) && text.equals(stored.replace("\r", ""))) {
+                    return cursor.getLong(0) + "-" + cursor.getLong(1);
+                }
+            }
+            return null;
+        }
+    }
+
+    static BankScan.Suggestion pendingDelivery(ContentResolver resolver, SharedPreferences handled, String id) {
+        return BankScan.find(scan(resolver, handled, new BankScan.Cache()), id);
+    }
+
+    private static List<BankScan.Suggestion> scan(ContentResolver resolver, SharedPreferences handled, BankScan.Cache cache) {
         long since = System.currentTimeMillis() - WINDOW;
         SharedPreferences.Editor expired = handled.edit();
         for (String id : handled.getAll().keySet()) {
@@ -38,20 +69,33 @@ final class SmsInbox {
         }
         expired.apply();
 
-        SmsInbox inbox = new SmsInbox();
         BankScan scan = new BankScan(cache);
         try (Cursor cursor = resolver.query(Sms.Inbox.CONTENT_URI, COLUMNS, FILTER,
                 new String[]{Long.toString(since)}, "date DESC, _id DESC")) {
             if (cursor == null) throw new IllegalStateException("SMS provider unavailable");
             while (cursor.moveToNext()) {
-                if (Thread.currentThread().isInterrupted()) return inbox;
+                if (Thread.currentThread().isInterrupted()) return java.util.Collections.emptyList();
                 long date = cursor.getLong(1);
                 String id = cursor.getLong(0) + "-" + date;
                 scan.add(id, date, cursor.getString(2), cursor.getString(3), handled.contains(id));
             }
         }
+        return scan.finish();
+    }
+
+    static SmsInbox read(ContentResolver resolver, SharedPreferences handled, BankScan.Cache cache, String target) throws JSONException {
+        SmsInbox inbox = new SmsInbox();
+        List<BankScan.Suggestion> items = scan(resolver, handled, cache);
+        // A receipt may have been merged with another message since posting.
+        // Reserve one visible slot even if 150 newer messages have arrived.
+        BankScan.Suggestion selected = BankScan.find(items, target);
+        if (selected != null) {
+            inbox.reviewId = selected.id;
+            items.remove(selected);
+            items.add(0, selected);
+        }
         int income = 0, expenses = 0;
-        for (BankScan.Suggestion suggestion : scan.finish()) {
+        for (BankScan.Suggestion suggestion : items) {
             BankSms row = suggestion.row;
             String id = suggestion.id;
             if (!suggestion.copies.isEmpty()) inbox.copies.put(id, suggestion.copies);

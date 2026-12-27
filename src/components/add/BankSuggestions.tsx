@@ -7,7 +7,7 @@ import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 import { useBankMessages } from "@/hooks/useBankMessages";
 import { useSettings } from "@/contexts/SettingsContext";
-import { BankReview, type ReviewFields } from "./BankReview";
+import { BankReviewSheet, type ReviewFields } from "./BankReview";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { bankLabel, findTransfers, type BankInbox, type Kind } from "./bankInbox";
 
@@ -81,12 +81,8 @@ function PendingSuggestions({ inbox, rows, markHandled, kind, ...fields }: Field
         ))}
       </div>
       {extra.length > 0 && <p className="mt-2 text-xs text-ink-secondary">Showing the latest {rows.length} of {total}</p>}
-      <BottomSheet open={!!review} onClose={() => setSelected(undefined)}
-        title={review?.detail === "refund" ? "Review refund" :
-          review && transfers.has(review.id) ? "Review transaction" : "Review " + kind}
-        contentClassName="max-h-[78dvh] overflow-y-auto overscroll-contain p-4 pb-8">
-        {review && <BankReview key={review.id} row={review} transfer={transfers.get(review.id)} onDone={finish} {...fields} />}
-      </BottomSheet>
+      <BankReviewSheet row={review} transfer={review && transfers.get(review.id)}
+        onClose={() => setSelected(undefined)} onDone={finish} {...fields} />
       <BottomSheet open={!!dismiss} onClose={() => setDismiss(undefined)} title="Dismiss all?">
         <p className="text-sm leading-6 text-ink-secondary">
           Hide {dismiss?.length} pending {kind} suggestions on this phone. No transactions will be saved.

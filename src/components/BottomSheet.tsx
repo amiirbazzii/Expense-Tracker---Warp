@@ -58,7 +58,7 @@ export function BottomSheet({
             exit={{ y: "100%" }}
             transition={{ type: "spring", stiffness: 280, damping: 30 }}
           >
-            <div className="mx-auto max-w-md bg-surface-raised rounded-t-2xl shadow-raised">
+            <div className="mx-auto max-w-md overflow-clip bg-surface-raised rounded-2xl shadow-raised">
               {/* Drag handle */}
               <div className="flex justify-center pt-3 pb-3">
                 <div className="w-16 h-[5px] bg-accent rounded-full" />

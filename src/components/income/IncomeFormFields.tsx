@@ -44,7 +44,7 @@ export function IncomeFormFields({
   onManageCategories,
 }: IncomeFormFieldsProps) {
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form onSubmit={onSubmit} className={review ? "space-y-3" : "space-y-4"}>
       <CurrencyInput
         aria-label="Amount"
         value={form.amount}
@@ -101,7 +101,7 @@ export function IncomeFormFields({
           <textarea
             value={form.notes}
             onChange={(e) => setField("notes", e.target.value)}
-            className={`w-full bg-transparent outline-none placeholder:text-ink-secondary resize-none min-h-[88px] text-sm ${form.notes ? "font-medium text-ink-primary" : "font-normal text-ink-primary"}`}
+            className={`w-full bg-transparent outline-none placeholder:text-ink-secondary resize-none ${review ? "min-h-10" : "min-h-[88px]"} text-sm ${form.notes ? "font-medium text-ink-primary" : "font-normal text-ink-primary"}`}
             placeholder="Notes (Optional)"
           />
         </div>

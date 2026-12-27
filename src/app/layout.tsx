@@ -14,6 +14,7 @@ import {
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LanguageWrapper } from "@/components/LanguageWrapper";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { BankAlertBridge } from "@/components/add/BankAlertBridge";
 import { PwaRegistration } from "@/components/PwaRegistration";
 
 // The Android host hands a private MessagePort to the main document at
@@ -181,6 +182,7 @@ export default function RootLayout({
                     <LanguageWrapper>
                       {children}
                       <div id="modal-root"></div>
+                      {android && <BankAlertBridge />}
                       {!android && <InstallPrompt />}
                       {!android && <PwaRegistration />}
                       {/* Keep the fixed header's back and action buttons tappable. */}

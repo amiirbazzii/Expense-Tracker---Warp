@@ -212,6 +212,14 @@ final class BankScan {
         return pending;
     }
 
+    static Suggestion find(List<Suggestion> pending, String id) {
+        if (id == null) return null;
+        for (Suggestion item : pending) {
+            if (item.id.equals(id) || item.copies.contains(id)) return item;
+        }
+        return null;
+    }
+
     private static void match(Suggestion store, Suggestion credit, boolean sameRef) {
         if (store == null || credit == null || Math.abs(credit.date - store.date) > DAY) return;
         boolean bothCards = !credit.row.last4.isEmpty() && !store.row.last4.isEmpty();
