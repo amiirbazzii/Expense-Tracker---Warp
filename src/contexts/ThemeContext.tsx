@@ -1,5 +1,6 @@
 "use client";
 
+import { syncSystemBars } from "@/lib/systemBars";
 import React, { createContext, useContext, useEffect, useState } from "react";
 
 export type ThemeMode = "system" | "light" | "dark";
@@ -49,14 +50,7 @@ export function applyTheme(theme: ThemeMode): void {
     root.removeAttribute("data-theme");
   }
 
-  window.dispatchEvent(new Event("spendly:theme"));
-
-  // Synchronize browser theme-color meta tag if present
-  const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-  if (metaThemeColor) {
-    const resolved = resolveTheme(theme);
-    metaThemeColor.setAttribute("content", resolved === "dark" ? "#000000" : "#FFFFFF");
-  }
+  syncSystemBars();
 }
 
 interface ThemeContextType {
@@ -77,6 +71,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setThemeState(stored);
     setResolvedTheme(resolveTheme(stored));
     applyTheme(stored);
+    // The WebView port may arrive before or after React hydrates.
+    window.addEventListener("spendly:sms-ready", syncSystemBars);
+    return () => window.removeEventListener("spendly:sms-ready", syncSystemBars);
   }, []);
 
   useEffect(() => {

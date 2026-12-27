@@ -1,7 +1,8 @@
 "use client";
 
 import { useAndroidBack } from "@/hooks/useAndroidBack";
-import { useEffect, type ReactNode } from "react";
+import { addSheetScrim } from "@/lib/systemBars";
+import { useEffect, useLayoutEffect, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface BottomSheetProps {
@@ -22,6 +23,10 @@ export function BottomSheet({
   contentClassName = "max-h-[70vh] overflow-y-auto p-4 pb-10",
 }: BottomSheetProps) {
   useAndroidBack(open, onClose);
+  useLayoutEffect(() => {
+    if (open) return addSheetScrim();
+  }, [open]);
+
   // Close on escape
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -41,6 +46,7 @@ export function BottomSheet({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: "linear" }}
             onClick={onClose}
           />
 

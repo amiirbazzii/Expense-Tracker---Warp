@@ -20,17 +20,11 @@ import { PwaRegistration } from "@/components/PwaRegistration";
 // page load. Keep it across client-side navigation and late hydration.
 const android = process.env.SPENDLY_ANDROID === "1";
 const androidPortScript = `
-  window.addEventListener("spendly:theme", function () {
-    if (!window.spendlySmsPort) return;
-    var color = getComputedStyle(document.documentElement).getPropertyValue("--surface-raised").trim();
-    window.spendlySmsPort.postMessage(JSON.stringify({ action: "bars", color: color }));
-  });
   window.addEventListener("message", function receive(event) {
     if (event.data !== "spendly:sms" || !event.ports[0] || event.source) return;
     window.removeEventListener("message", receive);
     window.spendlySmsPort = event.ports[0];
     window.dispatchEvent(new Event("spendly:sms-ready"));
-    window.dispatchEvent(new Event("spendly:theme"));
   });
 `;
 
