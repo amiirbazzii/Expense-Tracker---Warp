@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { useSearchParams } from "next/navigation";
+import { appLink } from "@/lib/appNavigation";
 import { useTimeFramedData } from "@/hooks/useTimeFramedData";
 import { DateFilterHeader } from "@/components/DateFilterHeader";
 import { Id } from "../../../convex/_generated/dataModel";
@@ -89,7 +90,7 @@ function AddTransactionContent() {
     useDeleteWithUndo<IncomeDoc>((id) => localDataStore.deleteIncome(id), t("Income"));
 
   const {
-    cards, activeCards, localExpenses, localIncome, catSuggestions, createCategory,
+    isLoading, cards, activeCards, localExpenses, localIncome, catSuggestions, createCategory,
     incomeCatSuggestions, createIncomeCategory, forSuggestions, createForValue,
   } = useTransactionOptions();
 
@@ -143,6 +144,14 @@ function AddTransactionContent() {
           activeTab={activeTab}
           onChange={handleTabChange}
         />
+        {!isLoading && activeCards.length === 0 && (
+          <div className="mx-4 mb-5 rounded-xl border border-border-subtle bg-surface-app px-4 pt-4 pb-1 text-sm leading-6">
+            <p>{t("Set up a card or cash to record your first transaction.")}</p>
+            <a {...appLink("/onboarding")} className="inline-flex min-h-11 items-center font-medium text-ink-link underline underline-offset-4">
+              {t("Account setup")}
+            </a>
+          </div>
+        )}
         <BankSuggestions
           key={activeTab}
           kind={activeTab}
@@ -156,6 +165,7 @@ function AddTransactionContent() {
         />
         {activeTab === "expense" ? (
           <ExpenseTab
+            firstEntry={!isLoading && !localExpenses.length}
             form={expenseForm}
             setField={setExpenseField}
             onDateChange={handleExpenseDateChange}
@@ -178,6 +188,7 @@ function AddTransactionContent() {
           />
         ) : (
           <IncomeTab
+            firstEntry={!isLoading && !localIncome.length}
             form={incomeForm}
             setField={setIncomeField}
             onDateChange={handleIncomeDateChange}
@@ -219,6 +230,7 @@ function AddTransactionContent() {
 }
 
 function ExpenseTab({
+  firstEntry,
   form,
   setField,
   onDateChange,
@@ -239,6 +251,7 @@ function ExpenseTab({
   onEdit,
   onManageCategories,
 }: {
+  firstEntry: boolean;
   form: { amount: string; title: string; category: string[]; for: string[]; date: Date; cardId: string };
   setField: (k: string, v: unknown) => void;
   onDateChange: (s: string) => void;
@@ -271,7 +284,7 @@ function ExpenseTab({
         <div className="mb-4">
           <h2 className="text-2xl font-medium text-ink-primary">{t("Add New Expense")}</h2>
           <p className="mt-1 text-sm font-light leading-5 text-ink-secondary">
-            {t("Fill in the details below to track your expense")}
+            {firstEntry ? t("Enter an amount and a title. Type a category and tap it to select or create it.") : t("Fill in the details below to track your expense")}
           </p>
         </div>
         <form onSubmit={onSubmit} className="space-y-4">
@@ -303,7 +316,7 @@ function ExpenseTab({
             fetchSuggestions={catSuggestions}
             onCreateNew={createCategory}
             formatNewItem={capitalizeWords}
-            placeholder={t("Choose category")}
+            placeholder={firstEntry ? t("Type a category, e.g. Food") : t("Choose category")}
             rightIcon={
               <button
                 type="button"
@@ -377,6 +390,7 @@ function ExpenseTab({
 }
 
 function IncomeTab({
+  firstEntry,
   form,
   setField,
   onDateChange,
@@ -395,6 +409,7 @@ function IncomeTab({
   onEdit,
   onManageCategories,
 }: {
+  firstEntry: boolean;
   form: { amount: string; source: string; category: string[]; date: Date; cardId: string; notes: string };
   setField: (k: string, v: unknown) => void;
   onDateChange: (s: string) => void;
@@ -425,7 +440,7 @@ function IncomeTab({
         <div className="mb-4">
           <h2 className="text-2xl font-medium text-ink-primary">{t("Add New Income")}</h2>
           <p className="mt-1 text-sm font-light leading-5 text-ink-secondary">
-            {t("Fill in the details below to track your income")}
+            {firstEntry ? t("Enter an amount and a title. Type a category and tap it to select or create it.") : t("Fill in the details below to track your income")}
           </p>
         </div>
         <form onSubmit={onSubmit} className="space-y-4">
@@ -457,7 +472,7 @@ function IncomeTab({
             fetchSuggestions={catSuggestions}
             onCreateNew={createIncomeCategory}
             formatNewItem={capitalizeWords}
-            placeholder={t("Choose category")}
+            placeholder={firstEntry ? t("Type a category, e.g. Salary") : t("Choose category")}
             rightIcon={
               <button
                 type="button"

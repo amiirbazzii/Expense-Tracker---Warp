@@ -8,6 +8,7 @@ import { offlineTokenManager } from "@/lib/auth/OfflineTokenManager";
 import { clearLocalUserData } from "@/lib/localDataReset";
 import { syncEngine } from "@/lib/sync/SyncEngine";
 import { connectivity } from "@/lib/connectivity";
+import { rememberStep } from "@/lib/onboarding";
 
 interface User {
   _id: string;
@@ -155,6 +156,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = async (username: string, password: string) => {
     try {
       const result = await registerMutation({ username, password });
+      rememberStep(result.userId, "preferences");
+      setOfflineUser({ _id: result.userId, username });
       setToken(result.token);
       localStorage.setItem("auth-token", result.token);
       

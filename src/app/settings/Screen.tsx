@@ -6,7 +6,7 @@ import type { Label } from "@/i18n/messages";
 import { LanguageSelect } from "@/components/LanguageSelect";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOfflineFirst } from "@/providers/OfflineFirstProvider";
-import { useSettings, Currency, Calendar } from "@/contexts/SettingsContext";
+import { useSettings } from "@/contexts/SettingsContext";
 import { useTheme, ThemeMode } from "@/contexts/ThemeContext";
 
 import { BottomNav } from "@/components/BottomNav";
@@ -23,6 +23,7 @@ import { useEffect, useState } from "react";
 
 import { UserProfileSection } from "@/components/settings/UserProfileSection";
 
+import { CurrencyAndCalendar } from "@/components/settings/CurrencyAndCalendar";
 import { PreferenceSelect } from "@/components/settings/PreferenceSelect";
 import { BackupBanner } from "@/components/settings/BackupBanner";
 import { ExportButton } from "@/components/settings/ExportButton";
@@ -53,7 +54,7 @@ const ACTION_LABELS: Record<string, Label> = {
 };
 
 export default function SettingsPage() {
-  const { errorText, language, t } = useI18n();
+  const { errorText, t } = useI18n();
   const { user, logout } = useAuth();
   const {
     isOnline,
@@ -120,18 +121,6 @@ export default function SettingsPage() {
     { value: "system", label: t("System") },
     { value: "light", label: t("Light") },
     { value: "dark", label: t("Dark") },
-  ] as const;
-
-  const CURRENCY_OPTIONS = [
-    { value: "USD", label: "USD" },
-    { value: "EUR", label: "EUR" },
-    { value: "GBP", label: "GBP" },
-    { value: "IRR", label: language === "fa" ? t("Toman") : "IRR" },
-  ] as const;
-
-  const CALENDAR_OPTIONS = [
-    { value: "gregorian", label: t("gregorian") },
-    { value: "jalali", label: t("jalali") },
   ] as const;
 
   return (
@@ -215,29 +204,17 @@ export default function SettingsPage() {
             {/* Divider */}
             <div className="w-full border-t border-border-subtle my-1" />
 
-            {/* Currency Preference */}
-            <PreferenceSelect
-              label={t("Currency")}
-              value={settings?.currency || "USD"}
-              onChange={async (value) => {
-                await updateSettings({ currency: value as Currency });
+            <CurrencyAndCalendar
+              currency={settings?.currency ?? "USD"}
+              calendar={settings?.calendar ?? "gregorian"}
+              onCurrencyChange={async (currency) => {
+                await updateSettings({ currency });
                 toast.success(t("Currency updated"));
               }}
-              options={[...CURRENCY_OPTIONS]}
-            />
-
-            {/* Divider */}
-            <div className="w-full border-t border-border-subtle my-1" />
-
-            {/* Calendar Preference */}
-            <PreferenceSelect
-              label={t("Calendar System")}
-              value={settings?.calendar || "gregorian"}
-              onChange={async (value) => {
-                await updateSettings({ calendar: value as Calendar });
+              onCalendarChange={async (calendar) => {
+                await updateSettings({ calendar });
                 toast.success(t("Calendar updated"));
               }}
-              options={[...CALENDAR_OPTIONS]}
             />
           </SettingsCard>
 

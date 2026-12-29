@@ -5,14 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { navigate } from "@/lib/appNavigation";
 import {
-  CreditCard,
-  Calendar,
   Trash2,
   Edit,
   RefreshCw,
 } from "lucide-react";
 import type { ExpenseDoc } from "@/lib/store";
 import { useSettings } from "@/contexts/SettingsContext";
+import { ExpenseSummary } from "./ExpenseSummary";
 import { DropdownMenu } from "@/components/DropdownMenu";
 import { TransactionBalanceMenuRow } from "@/components/cards/TransactionBalanceMenuRow";
 
@@ -35,7 +34,7 @@ export function ExpenseCard({
   status,
   hideTags,
 }: ExpenseCardProps) {
-  const { formatCurrency, formatTransactionDate, t } = useI18n();
+  const { t } = useI18n();
   const { settings } = useSettings();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -77,8 +76,6 @@ export function ExpenseCard({
     };
   }, []);
 
-  const refund = expense.amount < 0;
-  const amount = Math.abs(expense.amount);
   const hasTransactionBalance = expense.balanceAfterTransaction !== undefined;
   const transactionActionPadding = hasTransactionBalance
     ? "px-4"
@@ -96,41 +93,13 @@ export function ExpenseCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          {/* Title row with price at the end */}
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0 flex-1">
-              <h3 className="text-base leading-6 font-semibold text-ink-primary truncate pe-2">
-                {refund && expense.title !== "Refund" && t("Refund") + " · "}
-                <bdi>{refund && expense.title === "Refund" ? t("Refund") : expense.title}</bdi>
-              </h3>
-              {status && (
-                <span
-                  className={`px-2 py-0.5 text-xs font-medium rounded ${status === "pending"
-                      ? "bg-sync-syncing/20 text-sync-syncing"
-                      : "bg-danger-surface text-danger-text"
-                    }`}
-                >
-                  {status === "pending" ? t("pending") : t("failed")}
-                </span>
-              )}
-            </div>
-            <p dir="ltr" className={`text-[16px] leading-5 font-semibold whitespace-nowrap ${refund ? "text-ink-success" : "text-danger-text"}`}>
-              {expense.refundedAmount ? t("Net") + " " : refund ? "+" : "-"}
-              {formatCurrency(amount, settings?.currency ?? "USD")}
-            </p>
-          </div>{" "}
-          <div className="mt-1.5 flex items-center gap-4 text-[13px] leading-5 text-ink-secondary">
-            <span className="inline-flex items-center min-w-0">
-              <CreditCard className="w-[14px] h-[14px] me-1.5 text-ink-tertiary" />
-              <span className="truncate">{cardName}</span>
-            </span>
-            <span className="inline-flex items-center">
-              <Calendar className="w-[14px] h-[14px] me-1.5 text-ink-tertiary" />
-              <span>
-                {formatTransactionDate(expense.date, settings?.calendar ?? "gregorian")}
-              </span>
-            </span>
-          </div>
+          <ExpenseSummary
+            expense={expense}
+            cardName={cardName}
+            currency={settings?.currency ?? "USD"}
+            calendar={settings?.calendar ?? "gregorian"}
+            status={status}
+          />
           {/* Divider: full-bleed horizontally, 8px from info row */}
           {!hideTags && (
             <>

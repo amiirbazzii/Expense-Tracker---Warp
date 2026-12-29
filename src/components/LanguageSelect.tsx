@@ -11,7 +11,12 @@ const options = [
   { value: "fa", lang: "fa", label: "فارسی" },
 ];
 
-export function LanguageSelect({ compact = false }: { compact?: boolean }) {
+interface LanguageSelectProps {
+  compact?: boolean;
+  onLanguageChange?: (language: "fa" | "en") => Promise<void>;
+}
+
+export function LanguageSelect({ compact = false, onLanguageChange }: LanguageSelectProps) {
   const { t, language } = useI18n();
   const { updateSettings } = useSettings();
 
@@ -23,6 +28,7 @@ export function LanguageSelect({ compact = false }: { compact?: boolean }) {
       options={options}
       onChange={async (value) => {
         if (value !== "en" && value !== "fa") return;
+        if (onLanguageChange) return onLanguageChange(value);
         if (compact) {
           setDeviceLanguage(value);
           return;

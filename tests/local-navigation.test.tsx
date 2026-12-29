@@ -13,6 +13,7 @@ jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ token: "local", user: { _id: "one" }, loading: false }),
 }));
 jest.mock("@/app/add/Screen", () => function Screen() { return <h1>Add transaction</h1>; });
+jest.mock("@/app/onboarding/Screen", () => function Screen() { return <h1>Setup</h1>; });
 jest.mock("@/app/dashboard/Screen", () => function Screen() { return <h1>Dashboard</h1>; });
 jest.mock("@/app/settings/Screen", () => function Screen() { return <h1>Settings</h1>; });
 jest.mock("@/app/ask-ai/Screen", () => function Screen() { return <h1>Ask AI</h1>; });
@@ -60,4 +61,17 @@ test("edit links retain record IDs and legacy shortcuts use the correct Add tab"
   history.replaceState(null, "", "/income");
   rerender(<AppShell />);
   expect(location.pathname + location.search).toBe("/add?tab=income");
+});
+
+test("only the account with unfinished setup resumes it on a cold launch", () => {
+  const get = jest.mocked(localStorage.getItem);
+  get.mockImplementation((key) => key === "spendly-setup:two" ? "cards" : null);
+  const { rerender } = render(<AppShell />);
+  expect(screen.getByRole("heading")).toHaveTextContent("Add transaction");
+  get.mockImplementation((key) => key === "spendly-setup:one" ? "cards" : null);
+  rerender(<AppShell />);
+  expect(location.pathname).toBe("/onboarding");
+  rerender(<AppShell />);
+  expect(screen.getByRole("heading")).toHaveTextContent("Setup");
+  get.mockReset();
 });

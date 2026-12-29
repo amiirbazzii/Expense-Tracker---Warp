@@ -2,6 +2,7 @@
 
 import { useI18n } from "@/i18n/useI18n";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -10,6 +11,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function InstallPrompt() {
   const { t } = useI18n();
+  const pathname = usePathname();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
 
@@ -65,7 +67,7 @@ export function InstallPrompt() {
     setShowPrompt(false);
   };
 
-  if (!showPrompt || !deferredPrompt) return null;
+  if (!showPrompt || !deferredPrompt || pathname === "/onboarding") return null;
 
   return (
     <div className="fixed bottom-0 left-0 right-0 bg-surface-raised border-t border-border-default text-ink-primary p-4 shadow-raised z-50 animate-slide-up">
