@@ -8,6 +8,7 @@ const mockSave = jest.fn();
 const mockAdd = jest.fn();
 let mockSettings: { currency: string; calendar: string } | null;
 let mockCards: { cardName: string; isArchived?: boolean }[];
+jest.mock("@/app/onboarding/onboarding.module.css", () => ({}));
 jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { _id: "one" } }) }));
 jest.mock("@/contexts/SettingsContext", () => ({
   useSettings: () => ({ settings: mockSettings, updateSettings: mockSave, isLoading: false }),
@@ -33,6 +34,27 @@ beforeEach(() => {
 });
 
 const button = (name: string) => screen.getByRole("button", { name });
+
+test("the step title replaces the app header and announces progress when moving in either direction", async () => {
+  const user = userEvent.setup();
+  render(<Onboarding />);
+  const title = () => screen.getByRole("heading", { level: 1 });
+  expect(title()).toHaveTextContent("Welcome to Spendly");
+  expect(title()).toHaveAccessibleDescription("Step 1 of 2");
+  expect(screen.queryByText("Account setup")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Go back" })).not.toBeInTheDocument();
+  await user.click(button("Continue"));
+  expect(title()).toHaveFocus();
+  expect(title()).toHaveTextContent("How do you pay?");
+  expect(title()).toHaveAccessibleDescription("Step 2 of 2");
+  await user.click(button("Cash"));
+  await user.click(button("Go back"));
+  expect(title()).toHaveFocus();
+  expect(title()).toHaveAccessibleDescription("Step 1 of 2");
+  expect(mockAdd).not.toHaveBeenCalled();
+  await user.click(button("Continue"));
+  expect(screen.getByRole("textbox")).toHaveValue("Cash");
+});
 
 test("Persian setup uses local defaults, previews choices and goes straight to Add with cash", async () => {
   const user = userEvent.setup();

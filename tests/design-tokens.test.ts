@@ -79,7 +79,7 @@ const MIGRATED_FILES = [
   'src/app/onboarding/Preview.tsx',
   'src/app/onboarding/SetupFields.tsx',
   'src/app/AccountEntry.tsx',
-  'src/app/EntryHeader.tsx',
+  'src/app/onboarding/onboarding.module.css',
   'src/components/LanguageSelect.tsx',
   'src/components/settings/CurrencyAndCalendar.tsx',
   'src/app/offline/page.tsx',

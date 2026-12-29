@@ -1,6 +1,8 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import Image from "next/image";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/Button";
 import { LanguageSelect } from "@/components/LanguageSelect";
 import { CurrencyAndCalendar } from "@/components/settings/CurrencyAndCalendar";
@@ -15,7 +17,7 @@ import { pendingStep, rememberStep, type SetupStep } from "@/lib/onboarding";
 import { localDataStore } from "@/lib/store";
 import { Preview } from "./Preview";
 import { CardNames, cardProblem } from "./SetupFields";
-import { EntryHeader } from "../EntryHeader";
+import styles from "./onboarding.module.css";
 
 const steps: SetupStep[] = ["preferences", "cards"];
 
@@ -36,6 +38,7 @@ function Setup({ userId }: { userId: string }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(step);
 
   const currency = chosenCurrency ?? settings?.currency ?? (language === "fa" ? "IRR" : "USD");
   const calendar = chosenCalendar ?? settings?.calendar ?? (language === "fa" ? "jalali" : "gregorian");
@@ -48,12 +51,17 @@ function Setup({ userId }: { userId: string }) {
   const invalidCard = cardProblem(draft, [...existing, ...names]);
   const index = steps.indexOf(step);
 
+  useLayoutEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    heading.current?.focus({ preventScroll: true });
+  }, [step]);
+
   function goTo(next: SetupStep) {
     setError("");
     rememberStep(userId, next);
     setStep(next);
-    window.scrollTo({ top: 0, behavior: "instant" });
-    heading.current?.focus({ preventScroll: true });
   }
 
   function goBack() {
@@ -121,57 +129,99 @@ function Setup({ userId }: { userId: string }) {
   }
 
   return (
-    <main className="min-h-screen bg-surface-page text-ink-primary">
-      <EntryHeader
-        title={t("Account setup")}
-        onBack={step === "cards" ? goBack : undefined}
-        right={
-          <span className="text-sm text-ink-secondary">
-            {t("Step {current} of {total}", { current: index + 1, total: steps.length })}
-          </span>
-        }
-      />
-      <form className="mx-auto max-w-md space-y-5 px-4 pt-[92px] pb-8" onSubmit={advance}>
-        <div>
-          <h2 className="text-2xl font-medium outline-none" ref={heading} tabIndex={-1} aria-live="polite">
-            {step === "preferences" ? t("Welcome to Spendly") : t("How do you pay?")}
-          </h2>
-          <p className="mt-1 text-sm font-light leading-5 text-ink-secondary">
-            {step === "preferences"
-              ? t("Use Add to record income and expenses. Open Report to see your spending by category.")
-              : t("Name your card or choose Cash. Tap + to add another payment method.")}
-          </p>
+    <main className="flex min-h-dvh flex-col bg-surface-page px-4 text-ink-primary">
+      <form className={`${styles.setup} m-auto flex w-full max-w-md flex-col`} onSubmit={advance}>
+        <Image
+          src="/logo.webp"
+          width={80}
+          height={80}
+          alt=""
+          unoptimized
+          loading="eager"
+          className={`${styles.wallet} mx-auto`}
+        />
+
+        <div key={step} className={`${styles.step} flex flex-1 flex-col`}>
+          <div className="text-center">
+            <h1
+              className="text-3xl font-extrabold outline-none max-[370px]:text-2xl"
+              ref={heading}
+              tabIndex={-1}
+              aria-describedby="setup-progress"
+            >
+              {step === "preferences" ? t("Welcome to Spendly") : t("How do you pay?")}
+            </h1>
+            <p className="mt-2 text-balance text-sm leading-5 text-ink-secondary">
+              {step === "preferences"
+                ? t("Log income and expenses in Add. See totals by category in Report.")
+                : t("Name your card or choose Cash. Tap + to add another payment method.")}
+            </p>
+          </div>
+
+          <fieldset
+            disabled={saving}
+            className="min-w-0 space-y-3"
+            aria-label={step === "preferences" ? t("Preferences") : t("Cards")}
+          >
+            {step === "preferences" ? (
+              <>
+                <SettingsCard>
+                  <LanguageSelect onLanguageChange={switchLanguage} />
+                  <div className="my-1 border-t border-border-subtle" />
+                  <CurrencyAndCalendar
+                    currency={currency}
+                    calendar={calendar}
+                    onCurrencyChange={setCurrency}
+                    onCalendarChange={setCalendar}
+                  />
+                </SettingsCard>
+                <Preview currency={currency} calendar={calendar} />
+              </>
+            ) : (
+              <CardNames existing={existing} names={names} setNames={setNames} draft={draft} setDraft={setDraft} />
+            )}
+          </fieldset>
         </div>
 
-        <fieldset key={step} disabled={saving} className="min-w-0 space-y-4">
-          {step === "preferences" ? (
-            <>
-              <SettingsCard title={t("Preferences")}>
-                <LanguageSelect onLanguageChange={switchLanguage} />
-                <div className="my-1 border-t border-border-subtle" />
-                <CurrencyAndCalendar
-                  currency={currency}
-                  calendar={calendar}
-                  onCurrencyChange={setCurrency}
-                  onCalendarChange={setCalendar}
-                />
-              </SettingsCard>
-              <Preview currency={currency} calendar={calendar} />
-            </>
-          ) : (
-            <CardNames existing={existing} names={names} setNames={setNames} draft={draft} setDraft={setDraft} />
-          )}
-        </fieldset>
-
-        {error && <p className="text-sm text-danger-text" role="alert">{error}</p>}
-        <Button
-          type="submit"
-          className="w-full"
-          loading={saving}
-          disabled={!ready || (step === "cards" && (!hasCard || !!invalidCard))}
-        >
-          {step === "preferences" ? t("Continue") : t("Start tracking")}
-        </Button>
+        <div className={`${styles.actions} flex flex-col`}>
+          {error && <p className="text-center text-sm text-danger-text" role="alert">{error}</p>}
+          <div className="flex items-center justify-center gap-1.5">
+            <span className="sr-only" id="setup-progress">
+              {t("Step {current} of {total}", { current: index + 1, total: steps.length })}
+            </span>
+            {steps.map((item) => (
+              <span
+                key={item}
+                aria-hidden="true"
+                className={`h-1.5 rounded-full motion-safe:transition-[width,background-color] motion-safe:duration-300 ${
+                  step === item ? "w-6 bg-accent" : "w-1.5 bg-border-strong"
+                }`}
+              />
+            ))}
+          </div>
+          <div className="flex gap-3">
+            {step === "cards" && (
+              <Button
+                type="button"
+                size="medium"
+                buttonType="icon"
+                icon={<ArrowLeft />}
+                aria-label={t("Go back")}
+                disabled={saving}
+                onClick={goBack}
+              />
+            )}
+            <Button
+              type="submit"
+              size="medium"
+              className="flex-1"
+              loading={saving}
+              disabled={!ready || (step === "cards" && (!hasCard || !!invalidCard))}
+            >
+              {step === "preferences" ? t("Continue") : t("Start tracking")}
+            </Button>
+          </div>
+        </div>
       </form>
     </main>
   );
