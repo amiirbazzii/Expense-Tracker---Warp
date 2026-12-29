@@ -2,16 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { LockKeyhole, UserRound } from "lucide-react";
+import { motion } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { Button } from "@/components/Button";
-import { Input } from "@/components/Input";
 import { LanguageSelect } from "@/components/LanguageSelect";
-import { Tabs } from "@/components/Tabs";
 import { useI18n } from "@/i18n/useI18n";
-import { EntryHeader } from "./EntryHeader";
 
 interface EntryProps {
   registering?: boolean;
@@ -19,81 +15,106 @@ interface EntryProps {
   onSubmit: (username: string, password: string, confirmation: string) => void;
 }
 
+const fieldClass = "appearance-none rounded-none relative block w-full px-3 py-2 border border-border-default placeholder-ink-tertiary text-ink-primary bg-surface-raised focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent focus:z-10 sm:text-sm";
+
 export function AccountEntry({ registering, submitting, onSubmit }: EntryProps) {
   const { t } = useI18n();
-  const router = useRouter();
   const { loading } = useAuth();
   const online = useOnlineStatus();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
-  const active = registering ? "register" : "login";
-  const passwordHint = registering ? t("Use at least 6 characters.") : undefined;
+  const disabled = loading || submitting;
 
   return (
-    <main className="min-h-screen bg-surface-page text-ink-primary">
-      <EntryHeader title={t("Spendly")} right={<LanguageSelect compact />} />
-      <div className="mx-auto max-w-lg pt-[68px] pb-8">
-        <Tabs
-          tabs={[
-            { id: "login", label: t("Sign in") },
-            { id: "register", label: t("Create account") },
-          ]}
-          activeTab={active}
-          onChange={(id) => {
-            if (id !== active && !submitting) router.replace(id === "register" ? "/register" : "/login");
-          }}
-        />
-        <div className="px-4">
-          <h2 className="text-2xl font-medium">
-            {registering ? t("Create your account") : t("Sign in to Spendly")}
-          </h2>
-          <p className="mt-1 mb-4 text-sm font-light leading-5 text-ink-secondary">
-            {registering ? t("Next, you’ll choose your currency and calendar.") : t("Track your income and expenses, even offline.")}
+    <main className="min-h-screen flex items-center justify-center bg-surface-page px-4">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="max-w-md w-full space-y-8"
+      >
+        <LanguageSelect compact />
+        <div>
+          <h1 className="mt-6 text-center text-3xl font-extrabold text-ink-primary">
+            {registering ? t("Create an Account") : t("Welcome Back")}
+          </h1>
+          {!loading && !online && (
+            <p className="mt-2 text-center text-sm text-sync-syncing bg-sync-syncing/10 p-2 rounded" role="status">
+              {t("Connect to the internet to sign in or create an account.")}
+            </p>
+          )}
+          <p className="mt-2 text-center text-sm text-ink-secondary">
+            {registering ? t("Already have an account?") : t("New here?")}{" "}
+            <Link
+              href={registering ? "/login" : "/register"}
+              className="font-medium text-ink-link hover:text-ink-link-hover"
+              onClick={(event) => {
+                if (submitting) event.preventDefault();
+              }}
+            >
+              {registering ? t("Sign in") : t("Create an account")}
+            </Link>
           </p>
-          {/* Keep fields disabled until the local session check finishes. */}
-          <form method="post" className="space-y-4" onSubmit={(event) => {
+        </div>
+
+        <form
+          method="post"
+          className="mt-8 space-y-6"
+          onSubmit={(event) => {
             event.preventDefault();
-            if (!loading && !submitting) onSubmit(username, password, confirmation);
-          }}>
-            <fieldset disabled={loading || submitting} className="space-y-4">
-              <Input
-                type="text" name="username" id="username" icon={UserRound}
+            if (!disabled) onSubmit(username, password, confirmation);
+          }}
+        >
+          <fieldset className="rounded-md shadow-sm -space-y-px" disabled={disabled}>
+            <div>
+              <label htmlFor="username" className="sr-only">{t("Username")}</label>
+              <input
+                type="text" name="username" id="username"
                 autoComplete="username" autoCapitalize="none" required
-                placeholder={t("Username")} aria-label={t("Username")}
+                className={`${fieldClass} rounded-t-md`}
+                placeholder={t("Username")}
                 value={username} onChange={(event) => setUsername(event.target.value)}
               />
-              <Input
-                type="password" name="password" id="password" icon={LockKeyhole}
+            </div>
+            <div>
+              <label htmlFor="password" className="sr-only">{t("Password")}</label>
+              <input
+                type="password" name="password" id="password"
                 autoComplete={registering ? "new-password" : "current-password"} required
-                placeholder={t("Password")}
-                aria-label={t("Password")}
-                helperText={passwordHint} aria-description={passwordHint}
+                className={registering ? fieldClass : `${fieldClass} rounded-b-md`}
+                placeholder={registering ? t("Password (at least 6 characters)") : t("Password")}
+                aria-describedby={registering ? "passwordHint" : undefined}
                 value={password} onChange={(event) => setPassword(event.target.value)}
               />
-              {registering && (
-                <Input
-                  type="password" name="confirmPassword" id="confirmPassword" icon={LockKeyhole}
+              {registering && <span id="passwordHint" className="sr-only">{t("Use at least 6 characters.")}</span>}
+            </div>
+            {registering && (
+              <div>
+                <label htmlFor="confirmPassword" className="sr-only">{t("Confirm Password")}</label>
+                <input
+                  type="password" name="confirmPassword" id="confirmPassword"
                   autoComplete="new-password" required
-                  placeholder={t("Confirm Password")} aria-label={t("Confirm Password")}
+                  className={`${fieldClass} rounded-b-md`}
+                  placeholder={t("Confirm Password")}
                   value={confirmation} onChange={(event) => setConfirmation(event.target.value)}
                 />
-              )}
-            </fieldset>
-            {!loading && !online && (
-              <p className="text-sm text-ink-secondary" role="status">{t("Connect to the internet to sign in or create an account.")}</p>
+              </div>
             )}
-            <Button type="submit" className="w-full" disabled={loading} loading={submitting}>
-              {registering ? t("Create account") : t("Sign in")}
-            </Button>
-          </form>
+          </fieldset>
+
+          <Button type="submit" size="medium" className="w-full" disabled={disabled} loading={submitting}>
+            {registering ? t("Create account") : t("Sign in")}
+          </Button>
+
           {!registering && (
-            <Link href="/forgot-password" className="mt-3 flex min-h-11 items-center justify-center text-sm font-medium text-ink-link hover:text-ink-link-hover">
-              {t("Forgot Password?")}
-            </Link>
+            <div className="text-center">
+              <Link href="/forgot-password" className="font-medium text-ink-link hover:text-ink-link-hover text-sm">
+                {t("Forgot Password?")}
+              </Link>
+            </div>
           )}
-        </div>
-      </div>
+        </form>
+      </motion.div>
     </main>
   );
 }
