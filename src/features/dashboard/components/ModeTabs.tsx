@@ -1,10 +1,10 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import React from "react";
 import { motion } from "framer-motion";
 import { SlidersHorizontal } from "lucide-react";
 import { useSettings } from "@/contexts/SettingsContext";
-import { formatCurrency } from "@/lib/formatters";
 
 export type ModeType = "expenses" | "income";
 
@@ -27,13 +27,14 @@ export function ModeTabs({
   onChange,
   className = "",
 }: ModeTabsProps) {
+  const { formatCurrency, t } = useI18n();
   const { settings } = useSettings();
 
-  const fmt = (val: number) => (settings ? formatCurrency(val, settings.currency) : val.toLocaleString());
+  const fmt = (val: number) => formatCurrency(val, settings?.currency ?? "USD");
 
   return (
     <div className={className}>
-      <div className="relative grid grid-cols-2 border-b border-t border-border-subtle select-none" role="tablist" aria-label="Data mode">
+      <div className="relative grid grid-cols-2 border-b border-t border-border-subtle select-none" role="tablist" aria-label={t("Data mode")}>
         {/* Expenses Tab */}
         <button
           type="button"
@@ -44,8 +45,7 @@ export function ModeTabs({
         >
           <div className="relative mx-auto flex w-[120px] flex-col items-center">
             <div className="flex items-center justify-center gap-1 text-[14px] text-ink-secondary">
-              Expenses
-              {expensesFiltered && <SlidersHorizontal size={13} role="img" aria-label="Filtered" />}
+              {t("Expenses")}{expensesFiltered && <SlidersHorizontal size={13} role="img" aria-label={t("Filtered")} />}
             </div>
             <div className="text-[16px] font-medium text-ink-primary tracking-tight">
               {fmt(totalExpenses)}
@@ -65,8 +65,7 @@ export function ModeTabs({
         >
           <div className="relative mx-auto flex w-[120px] flex-col items-center">
             <div className="flex items-center justify-center gap-1 text-[14px] text-ink-secondary">
-              Income
-              {incomeFiltered && <SlidersHorizontal size={13} role="img" aria-label="Filtered" />}
+              {t("Income")}{incomeFiltered && <SlidersHorizontal size={13} role="img" aria-label={t("Filtered")} />}
             </div>
             <div className="text-[16px] font-medium text-ink-primary tracking-tight">{fmt(totalIncome)}</div>
           </div>
@@ -75,7 +74,7 @@ export function ModeTabs({
         {/* Animated indicator (single element) */}
         <motion.span
           initial={false}
-          animate={{ left: mode === 'expenses' ? 'calc(25% - 60px)' : 'calc(75% - 60px)' }}
+          animate={{ insetInlineStart: mode === 'expenses' ? 'calc(25% - 60px)' : 'calc(75% - 60px)' }}
           transition={{ type: 'spring', stiffness: 600, damping: 32 }}
           className="absolute -bottom-[0px] w-[120px] h-[4px] bg-accent rounded-tl-full rounded-tr-full rounded-br-none rounded-bl-none"
           aria-hidden="true"

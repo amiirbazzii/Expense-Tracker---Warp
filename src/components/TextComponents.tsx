@@ -7,11 +7,10 @@ interface PersianTextProps {
 
 /**
  * Component for explicitly marking Persian text content
- * Applies Persian font but keeps LTR direction for now
  */
 export function PersianText({ children, className = "" }: PersianTextProps) {
   return (
-    <span className={`force-persian ${className}`}>
+    <span lang="fa" dir="rtl" className={`force-persian ${className}`}>
       {children}
     </span>
   );
@@ -28,7 +27,7 @@ interface EnglishTextProps {
  */
 export function EnglishText({ children, className = "" }: EnglishTextProps) {
   return (
-    <span className={`font-english ltr english-inline ${className}`}>
+    <span lang="en" dir="ltr" className={`font-english ltr english-inline ${className}`}>
       {children}
     </span>
   );

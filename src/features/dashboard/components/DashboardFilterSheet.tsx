@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useId, useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { CalendarDays, Check, Search, Tag, Users, Wallet, X } from "lucide-react";
@@ -7,7 +8,6 @@ import { BottomSheet } from "@/components/BottomSheet";
 import { CustomDatePicker } from "@/components/CustomDatePicker";
 import { CurrencyInput } from "@/components/CurrencyInput";
 import type { Calendar, Currency } from "@/contexts/SettingsContext";
-import { formatCurrency, formatDate } from "@/lib/formatters";
 import { getExpenseCategoryNames, getExpenseForValues } from "@/utils/dashboard";
 import {
   emptyFilters,
@@ -53,6 +53,7 @@ function Choices({
   values: string[];
   onChange: (next: string[]) => void;
 }) {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const Icon = label === "For" ? Users : Tag;
   // Keep active choices removable even when the user changes the period or card.
@@ -65,10 +66,10 @@ function Choices({
         <span className="flex items-center justify-between gap-2">
           <span className={heading}>
             <Icon size={16} />
-            {label}
+            {t(label)}
           </span>
           <span className="text-xs text-ink-secondary">
-            {values.length ? `${values.length} selected` : "All"}
+            {values.length ? t("{count} selected", { count: values.length }) : t("All")}
           </span>
         </span>
       </legend>
@@ -94,7 +95,7 @@ function Choices({
         })}
         {options.length === 0 && (
           <p className="text-sm text-ink-secondary">
-            No {label === "For" ? "people" : "categories"} in this period
+            {label === "For" ? t("No people in this period") : t("No categories in this period")}
           </p>
         )}
         {(expanded || visible.length < options.length) && (
@@ -104,7 +105,7 @@ function Choices({
             onClick={() => setExpanded(!expanded)}
             aria-expanded={expanded}
           >
-            {expanded ? "Show less" : `+${options.length - visible.length} more`}
+            {expanded ? t("Show less") : t("+{count} more", { count: options.length - visible.length })}
           </button>
         )}
       </div>
@@ -123,6 +124,7 @@ function FilterEditor({
   onApply,
   onClose,
 }: DashboardFilterSheetProps & { formId: string }) {
+  const { formatCurrency, formatDate, t } = useI18n();
   // The month reached with the arrows has a fixed start. Reserve the draft
   // dates for Custom so visiting that month doesn't overwrite a chosen day.
   const [draft, setDraft] = useState(() =>
@@ -150,13 +152,13 @@ function FilterEditor({
   const dateError =
     custom && !(range.start <= range.end)
       ? start === undefined || end === undefined
-        ? "Choose a start and end date."
-        : "Start must be on or before end."
+        ? t("Choose a start and end date.")
+        : t("Start must be on or before end.")
       : "";
   const amountError = [min, max].some((v) => !Number.isFinite(Number(v)) || Number(v) < 0)
-    ? "Enter a valid amount."
+    ? t("Enter a valid amount.")
     : min && max && Number(min) > Number(max)
-      ? "Minimum cannot exceed maximum."
+      ? t("Minimum cannot exceed maximum.")
       : "";
   const invalid = Boolean(dateError || amountError);
   const periodRows = useMemo(
@@ -193,8 +195,8 @@ function FilterEditor({
         <div className="flex min-h-12 items-center gap-2.5 rounded-field border border-border-default bg-surface-field px-3 focus-within:border-accent">
           <Search className="shrink-0 text-ink-secondary" size={18} />
           <input
-            aria-label="Search transactions"
-            placeholder={mode === "expenses" ? "Search expenses" : "Search income or notes"}
+            aria-label={t("Search transactions")}
+            placeholder={mode === "expenses" ? t("Search expenses") : t("Search income or notes")}
             className="min-w-0 flex-1 bg-transparent text-base text-ink-primary outline-none placeholder:text-ink-secondary"
             value={draft.query ?? ""}
             onChange={(event) => setDraft({ ...draft, query: event.target.value })}
@@ -202,7 +204,7 @@ function FilterEditor({
           {draft.query && (
             <button
               type="button"
-              aria-label="Clear search"
+              aria-label={t("Clear search")}
               className="p-2 text-ink-secondary"
               onClick={() => setDraft({ ...draft, query: "" })}
             >
@@ -214,7 +216,7 @@ function FilterEditor({
         <fieldset className="min-w-0">
           <legend className={`${heading} mb-3`}>
             <CalendarDays size={16} />
-            Time period
+            {t("Time period")}
           </legend>
           <div className="grid grid-cols-2 min-[360px]:grid-cols-3 gap-2">
             {initial.datePreset === "month" && initial.start !== undefined && (
@@ -235,7 +237,7 @@ function FilterEditor({
                 onClick={() => choosePeriod(key)}
                 className={`${option} ${datePreset === key ? selected : inactive}`}
               >
-                {periods[key]}
+                {t(periods[key])}
               </button>
             ))}
           </div>
@@ -243,12 +245,12 @@ function FilterEditor({
             <div className="mt-3 space-y-2">
               {(["start", "end"] as const).map((key) => {
                 const value = draft[key];
-                const label = key === "start" ? "Start" : "End";
+                const label = key === "start" ? t("Start") : t("End");
                 return (
                   <div key={key} className="flex items-center gap-3">
                     <span className="w-12 shrink-0 text-sm text-ink-secondary">{label}</span>
                     <CustomDatePicker
-                      label={`Select ${key} date`}
+                      label={key === "start" ? t("Select start date") : t("Select end date")}
                       value={value === undefined ? "" : format(value, "yyyy-MM-dd")}
                       onChange={(day) =>
                         setDraft({ ...draft, [key]: day ? parseISO(day).getTime() : undefined })
@@ -269,22 +271,22 @@ function FilterEditor({
         <fieldset className="min-w-0">
           <legend className={`${heading} mb-3`}>
             <Wallet size={16} />
-            Amount
+            {t("Amount")}
             <span className="text-xs font-normal text-ink-secondary">
-              {currency === "IRR" ? "Toman" : currency}
+              {currency === "IRR" ? t("Toman") : currency}
             </span>
           </legend>
           <div className="grid grid-cols-2 gap-2">
             <CurrencyInput
-              aria-label="Minimum amount"
-              placeholder="Min"
+              aria-label={t("Minimum amount")}
+              placeholder={t("Min")}
               currencySymbol=""
               value={min}
               onChangeValue={setMin}
             />
             <CurrencyInput
-              aria-label="Maximum amount"
-              placeholder="Max"
+              aria-label={t("Maximum amount")}
+              placeholder={t("Max")}
               currencySymbol=""
               value={max}
               onChangeValue={setMax}
@@ -316,11 +318,11 @@ function FilterEditor({
       <div className="flex shrink-0 items-center gap-3 border-t border-border-subtle px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="min-w-0 flex-1" aria-live="polite">
           {invalid ? (
-            <p className="text-sm text-ink-secondary">Check filters</p>
+            <p className="text-sm text-ink-secondary">{t("Check filters")}</p>
           ) : (
             <>
               <p className="text-xs text-ink-secondary">
-                {matches.length} {matches.length === 1 ? "result" : "results"}
+                {t(matches.length === 1 ? "{count} result" : "{count} results", { count: matches.length })}
               </p>
               <p className="wrap-anywhere text-sm font-semibold text-ink-primary">
                 {formatCurrency(total, currency)}
@@ -333,7 +335,7 @@ function FilterEditor({
           disabled={invalid}
           className="min-h-12 w-1/2 rounded-xl bg-accent px-3 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-hover disabled:opacity-40"
         >
-          Apply filters
+          {t("Apply filters")}
         </button>
       </div>
     </form>
@@ -341,16 +343,17 @@ function FilterEditor({
 }
 
 export function DashboardFilterSheet(props: DashboardFilterSheetProps) {
+  const { t } = useI18n();
   const formId = useId();
   return (
     <BottomSheet
       open={props.open}
       onClose={props.onClose}
-      title={props.mode === "expenses" ? "Filter expenses" : "Filter income"}
+      title={props.mode === "expenses" ? t("Filter expenses") : t("Filter income")}
       contentClassName="flex max-h-[calc(92dvh-73px)] flex-col"
       leftAction={
         <button type="reset" form={formId} className="min-h-11 text-sm font-medium text-ink-link">
-          Reset
+          {t("Reset")}
         </button>
       }
     >

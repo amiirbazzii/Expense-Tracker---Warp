@@ -1,3 +1,4 @@
+import { useI18n } from "@/i18n/useI18n";
 import { useState } from "react";
 import { useTransactionDraft } from "./useTransactionDraft";
 import { toast } from "sonner";
@@ -31,6 +32,7 @@ function fromRecord(e?: Partial<IncomeDoc>): IncomeFormState {
 }
 
 export function useIncomeForm(options?: UseIncomeFormOptions) {
+  const { errorText, t } = useI18n();
   const existing = options?.incomeId ? options.existingIncome : options?.prefill;
   const { form, setField, handleDateChange, resetForm, getTimestamp } = useTransactionDraft(
     options?.incomeId,
@@ -44,28 +46,28 @@ export function useIncomeForm(options?: UseIncomeFormOptions) {
 
     if (isSubmitting) return;
     if (!form.amount || !form.source.trim() || form.category.length === 0) {
-      toast.error("Please enter the amount, source, and category.");
+      toast.error(t("Please enter the amount, source, and category."));
       return;
     }
 
     if (!options?.incomeId && !form.cardId) {
-      toast.error("Please select the card where you received this income.");
+      toast.error(t("Please select the card where you received this income."));
       return;
     }
 
     const { valid, amount, error } = validateAmount(form.amount);
     if (!valid) {
-      toast.error(error);
+      toast.error(errorText(error));
       return;
     }
 
     if (options?.incomeId && !existing) {
-      toast.error("Could not find this income. Please try again.");
+      toast.error(t("Could not find this income. Please try again."));
       return;
     }
     const date = getTimestamp();
     if (!Number.isFinite(date)) {
-      toast.error("Please enter a valid date.");
+      toast.error(t("Please enter a valid date."));
       return;
     }
 
@@ -82,7 +84,7 @@ export function useIncomeForm(options?: UseIncomeFormOptions) {
           notes: form.notes,
         });
         if (!updated) throw new Error("Could not find this income.");
-        toast.success("Your income has been updated.");
+        toast.success(t("Your income has been updated."));
         options.onSuccess?.();
       } else {
         await localDataStore.addIncome({
@@ -93,18 +95,18 @@ export function useIncomeForm(options?: UseIncomeFormOptions) {
           cardId: form.cardId,
           notes: form.notes,
         });
-        toast.success("Your income has been added.");
+        toast.success(t("Your income has been added."));
         resetForm();
         setField("cardId", form.cardId);
-          options?.onSuccess?.();
+        options?.onSuccess?.();
       }
     } catch (error) {
       const message =
         error instanceof Error
-          ? error.message
+          ? errorText(error.message)
           : options?.incomeId
-            ? "There was an error updating your income. Please try again."
-            : "There was an error adding your income. Please try again.";
+            ? t("There was an error updating your income. Please try again.")
+            : t("There was an error adding your income. Please try again.");
       toast.error(message);
     } finally {
       setIsSubmitting(false);

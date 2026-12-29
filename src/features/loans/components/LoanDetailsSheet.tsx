@@ -1,11 +1,11 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useMemo } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 import { useSettings } from "@/contexts/SettingsContext";
 import { useLocalData } from "@/hooks/useLocalData";
-import { formatCurrency } from "@/lib/formatters";
 import {
   Landmark,
   Wallet,
@@ -59,6 +59,7 @@ export function LoanDetailsSheet({
   loan,
   onEdit,
 }: LoanDetailsSheetProps) {
+  const { digits, formatCurrency, t } = useI18n();
   const { settings } = useSettings();
   const { expenses, cards } = useLocalData();
 
@@ -80,9 +81,7 @@ export function LoanDetailsSheet({
   if (!loan) return null;
 
   const fmt = (value: number) =>
-    settings
-      ? formatCurrency(value, settings.currency)
-      : `$${value.toLocaleString()}`;
+    formatCurrency(value, settings?.currency ?? "USD");
 
   const paidAmount = loan.paidInstallments * loan.installmentAmount;
   const remainingBalance =
@@ -93,43 +92,43 @@ export function LoanDetailsSheet({
       <div className="divide-y divide-border-subtle">
         <DetailRow
           icon={Landmark}
-          label="Total loan amount"
+          label={t("Total loan amount")}
           value={fmt(loan.totalAmount)}
         />
         <DetailRow
           icon={Wallet}
-          label="Paid so far"
+          label={t("Paid so far")}
           value={fmt(paidAmount)}
           valueClassName="text-ink-success"
         />
         <DetailRow
           icon={PiggyBank}
-          label="Remaining balance"
+          label={t("Remaining balance")}
           value={fmt(remainingBalance)}
         />
         <DetailRow
           icon={ListOrdered}
-          label="Total installments"
-          value={String(loan.totalInstallments)}
+          label={t("Total installments")}
+          value={digits(loan.totalInstallments)}
         />
         <DetailRow
           icon={CheckCircle2}
-          label="Paid installments"
-          value={`${loan.paidInstallments} of ${loan.totalInstallments}`}
+          label={t("Paid installments")}
+          value={t("{paid} of {total}", { paid: loan.paidInstallments, total: loan.totalInstallments })}
           valueClassName={
             loan.paidInstallments > 0 ? "text-ink-success" : "text-ink-primary"
           }
         />
         <DetailRow
           icon={CreditCard}
-          label="Payment card"
+          label={t("Payment card")}
           value={paymentCardName ?? "—"}
           valueClassName={paymentCardName ? "text-ink-primary" : "text-ink-tertiary"}
         />
         <DetailRow
           icon={CalendarIcon}
-          label="Payment day"
-          value={`Day ${loan.monthlyPaymentDay} of each month`}
+          label={t("Payment day")}
+          value={t("Day {day} of each month", { day: loan.monthlyPaymentDay })}
         />
       </div>
 
@@ -141,7 +140,7 @@ export function LoanDetailsSheet({
       >
         <span className="flex items-center justify-center gap-2">
           <Pencil size={14} />
-          Edit Loan
+          {t("Edit Loan")}
         </span>
       </Button>
     </BottomSheet>

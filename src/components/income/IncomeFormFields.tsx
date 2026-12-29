@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { format } from "date-fns";
 import { Briefcase, Tag, Settings2 } from "lucide-react";
 import { SmartSelectInput } from "@/components/SmartSelectInput";
@@ -43,10 +44,11 @@ export function IncomeFormFields({
   createCategory,
   onManageCategories,
 }: IncomeFormFieldsProps) {
+  const { t } = useI18n();
   return (
     <form onSubmit={onSubmit} className={review ? "space-y-3" : "space-y-4"}>
       <CurrencyInput
-        aria-label="Amount"
+        aria-label={t("Amount")}
         value={form.amount}
         onChangeValue={(v) => setField("amount", v)}
         required
@@ -54,11 +56,11 @@ export function IncomeFormFields({
       <InputContainer leftIcon={Briefcase}>
         <input
           type="text"
-          aria-label="Source"
+          aria-label={t("Source")}
           value={form.source}
           onChange={(e) => setField("source", e.target.value)}
           className={`w-full bg-transparent outline-none placeholder:text-ink-secondary ${form.source ? 'font-medium text-ink-primary' : 'font-normal text-ink-primary'}`}
-          placeholder={review ? "Add a source" : "Salary, Freelance, etc."}
+          placeholder={review ? t("Add a source") : t("Salary, Freelance, etc.")}
           required
         />
       </InputContainer>
@@ -72,19 +74,19 @@ export function IncomeFormFields({
         name={review ? "review-category" : "category"}
         suggestOnFocus={review}
         onCreateNew={createCategory}
-        label="Category *"
+        label={t("Category *")}
         multiple={false}
         value={form.category}
         onChange={(v) => setField("category", v)}
         fetchSuggestions={catSuggestions}
-        placeholder="Select or add a category"
+        placeholder={t("Select or add a category")}
         rightIcon={
           onManageCategories ? (
             <button
               type="button"
               onClick={onManageCategories}
               className="p-1.5 rounded-lg text-ink-tertiary hover:text-ink-primary hover:bg-surface-hover transition-colors"
-              aria-label="Manage categories"
+              aria-label={t("Manage categories")}
             >
               <Settings2 size={16} />
             </button>
@@ -92,7 +94,7 @@ export function IncomeFormFields({
         }
       />
       <CustomDatePicker
-        label="Date *"
+        label={t("Date *")}
         value={format(form.date, "yyyy-MM-dd")}
         onChange={onDateChange}
       />
@@ -102,7 +104,7 @@ export function IncomeFormFields({
             value={form.notes}
             onChange={(e) => setField("notes", e.target.value)}
             className={`w-full bg-transparent outline-none placeholder:text-ink-secondary resize-none ${review ? "min-h-10" : "min-h-[88px]"} text-sm ${form.notes ? "font-medium text-ink-primary" : "font-normal text-ink-primary"}`}
-            placeholder="Notes (Optional)"
+            placeholder={t("Notes (Optional)")}
           />
         </div>
       </div>

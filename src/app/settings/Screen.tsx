@@ -1,6 +1,9 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { motion } from "framer-motion";
+import type { Label } from "@/i18n/messages";
+import { LanguageSelect } from "@/components/LanguageSelect";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOfflineFirst } from "@/providers/OfflineFirstProvider";
 import { useSettings, Currency, Calendar } from "@/contexts/SettingsContext";
@@ -30,7 +33,7 @@ import { useUpdateAvailable, applyUpdate } from "@/lib/pwa/updateState";
 import { rejectionReason } from "@/lib/sync/rejectionReason";
 
 /** Plain-language label for a queued action, for the sync-problems list. */
-const ACTION_LABELS: Record<string, string> = {
+const ACTION_LABELS: Record<string, Label> = {
   "expenses:createExpense": "New expense",
   "expenses:updateExpense": "Expense edit",
   "expenses:deleteExpense": "Expense deletion",
@@ -50,6 +53,7 @@ const ACTION_LABELS: Record<string, string> = {
 };
 
 export default function SettingsPage() {
+  const { errorText, language, t } = useI18n();
   const { user, logout } = useAuth();
   const {
     isOnline,
@@ -97,35 +101,37 @@ export default function SettingsPage() {
     const unsent = pendingOperationsCount + failedMutations.length;
     if (unsent > 0) {
       const ok = window.confirm(
-        `${unsent} change${unsent === 1 ? "" : "s"} on this device ${unsent === 1 ? "has" : "have"} not been saved online yet. ` +
-          "Logging out will discard them. Log out anyway?",
+        t(unsent === 1
+          ? "{count} change on this device has not been saved online yet. Logging out will discard it. Log out anyway?"
+          : "{count} changes on this device have not been saved online yet. Logging out will discard them. Log out anyway?",
+          { count: unsent }),
       );
       if (!ok) return;
     }
     try {
       await logout();
-      toast.success("Logged out successfully");
+      toast.success(t("Logged out successfully"));
     } catch {
-      toast.error("Failed to logout");
+      toast.error(t("Failed to logout"));
     }
   };
 
   const THEME_OPTIONS = [
-    { value: "system", label: "System" },
-    { value: "light", label: "Light" },
-    { value: "dark", label: "Dark" },
+    { value: "system", label: t("System") },
+    { value: "light", label: t("Light") },
+    { value: "dark", label: t("Dark") },
   ] as const;
 
   const CURRENCY_OPTIONS = [
     { value: "USD", label: "USD" },
     { value: "EUR", label: "EUR" },
     { value: "GBP", label: "GBP" },
-    { value: "IRR", label: "IRR" },
+    { value: "IRR", label: language === "fa" ? t("Toman") : "IRR" },
   ] as const;
 
   const CALENDAR_OPTIONS = [
-    { value: "gregorian", label: "gregorian" },
-    { value: "jalali", label: "jalali" },
+    { value: "gregorian", label: t("gregorian") },
+    { value: "jalali", label: t("jalali") },
   ] as const;
 
   return (
@@ -147,43 +153,43 @@ export default function SettingsPage() {
               wrote are still on this device, flagged as failed, until the
               user retries or discards them. */}
           {failedMutations.length > 0 && (
-            <SettingsCard title="Needs attention">
+            <SettingsCard title={t("Needs attention")}>
               <div className="px-4 py-2 flex flex-col gap-3">
                 <ul className="flex flex-col gap-3">
                   {failedMutations.map((m) => (
                     <li key={m.id} className="text-sm leading-5">
                       <p className="font-medium text-ink-primary">
                         {m.action === "transferFunds" && m.payload?.fee > 0
-                          ? "Card transfer and fee" : ACTION_LABELS[m.action] ?? "Change"}
+                          ? t("Card transfer and fee") : t(ACTION_LABELS[m.action] ?? "Change")}
                       </p>
-                      <p className="mt-1 text-ink-secondary">{rejectionReason(m)}</p>
+                      <p className="mt-1 text-ink-secondary">{errorText(rejectionReason(m), t("This change could not sync. Retry in a moment."))}</p>
                     </li>
                   ))}
                 </ul>
                 <p className="text-xs leading-5 text-ink-secondary">
                   {failedMutations.length === 1
-                    ? "Retry sends this change again. Discard removes the unsynced change from this device."
-                    : `Retry sends all ${failedMutations.length} changes again. Discard removes all of them from this device.`}
+                    ? t("Retry sends this change again. Discard removes the unsynced change from this device.")
+                    : t("Retry sends all {count} changes again. Discard removes all of them from this device.", { count: failedMutations.length })}
                 </p>
                 <div className="flex gap-2">
                   <Button
                     size="small"
                     onClick={async () => {
                       await retryFailedMutations();
-                      toast.success("Retrying rejected changes");
+                      toast.success(t("Retrying rejected changes"));
                     }}
                   >
-                    Retry
+                    {t("Retry")}
                   </Button>
                   <Button
                     size="small"
                     variant="secondary"
                     onClick={async () => {
                       await discardFailedMutations();
-                      toast.success("Rejected changes discarded");
+                      toast.success(t("Rejected changes discarded"));
                     }}
                   >
-                    Discard
+                    {t("Discard")}
                   </Button>
                 </div>
               </div>
@@ -191,14 +197,17 @@ export default function SettingsPage() {
           )}
 
           {/* Preferences Card */}
-          <SettingsCard title="Preferences">
+          <SettingsCard title={t("Preferences")}>
+            <LanguageSelect />
+            <div className="w-full border-t border-border-subtle my-1" />
+
             {/* Theme Preference */}
             <PreferenceSelect
-              label="Theme"
+              label={t("Theme")}
               value={theme}
               onChange={(value) => {
                 setTheme(value as ThemeMode);
-                toast.success(`Theme set to ${value.charAt(0).toUpperCase() + value.slice(1)}`);
+                toast.success(t("Theme set to {theme}", { theme: THEME_OPTIONS.find(o => o.value === value)!.label }));
               }}
               options={[...THEME_OPTIONS]}
             />
@@ -208,11 +217,11 @@ export default function SettingsPage() {
 
             {/* Currency Preference */}
             <PreferenceSelect
-              label="Currency"
+              label={t("Currency")}
               value={settings?.currency || "USD"}
               onChange={async (value) => {
                 await updateSettings({ currency: value as Currency });
-                toast.success("Currency updated");
+                toast.success(t("Currency updated"));
               }}
               options={[...CURRENCY_OPTIONS]}
             />
@@ -222,11 +231,11 @@ export default function SettingsPage() {
 
             {/* Calendar Preference */}
             <PreferenceSelect
-              label="Calendar System"
+              label={t("Calendar System")}
               value={settings?.calendar || "gregorian"}
               onChange={async (value) => {
                 await updateSettings({ calendar: value as Calendar });
-                toast.success("Calendar updated");
+                toast.success(t("Calendar updated"));
               }}
               options={[...CALENDAR_OPTIONS]}
             />
@@ -238,7 +247,7 @@ export default function SettingsPage() {
           <RecoveryCodeCard />
 
           {/* Data Backup & Export Card */}
-          <SettingsCard title="Data Backup & Export">
+          <SettingsCard title={t("Data Backup & Export")}>
             {/* Backup Banner if active */}
             <div className="px-4 py-1">
               <BackupBanner
@@ -256,8 +265,8 @@ export default function SettingsPage() {
               icon={FileJson}
               onClick={exportAsJSON}
               disabled={isExporting}
-              title="Export as JSON"
-              description="Download complete backup file"
+              title={t("Export as JSON")}
+              description={t("Download complete backup file")}
             />
 
             {/* Divider */}
@@ -268,22 +277,22 @@ export default function SettingsPage() {
               icon={FileSpreadsheet}
               onClick={exportAsExcel}
               disabled={isExporting}
-              title="Export as Excel"
-              description="Spreadsheet format for analysis"
+              title={t("Export as Excel")}
+              description={t("Spreadsheet format for analysis")}
             />
           </SettingsCard>
 
           {/* Actions Card */}
-          <SettingsCard title="Actions">
+          <SettingsCard title={t("Actions")}>
             {/* Logout Row */}
             <div className="w-full flex items-center justify-between px-4 py-2">
-              <p className="font-medium text-[16px] text-ink-primary">Logout</p>
+              <p className="font-medium text-[16px] text-ink-primary">{t("Logout")}</p>
 
               <button
                 onClick={handleLogout}
                 type="button"
                 className="border-2 border-danger-border bg-danger-surface text-ink-primary p-[10px] rounded-[12px] shadow-neumo hover:bg-danger-active hover:border-danger-active-border disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center shrink-0 w-10 h-10 cursor-pointer"
-                aria-label="Logout"
+                aria-label={t("Logout")}
               >
                 <LogOut size={16} className="text-ink-primary" />
               </button>
@@ -301,7 +310,7 @@ export default function SettingsPage() {
                   onClick={applyUpdate}
                   className="text-ink-link underline underline-offset-2 hover:text-ink-link-hover cursor-pointer"
                 >
-                  Update
+                  {t("Update")}
                 </button>
               </>
             )}

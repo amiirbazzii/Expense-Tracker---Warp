@@ -1,3 +1,4 @@
+import { useI18n } from "@/i18n/useI18n";
 import { purchaseOptions, rankPurchases, RefundError } from "@/lib/refunds";
 import { remaining } from "../../convex/refundRules";
 import { useMemo, useState } from "react";
@@ -39,6 +40,7 @@ function fromRecord(e?: Partial<ExpenseDoc>): ExpenseFormState {
 }
 
 export function useExpenseForm(options?: UseExpenseFormOptions) {
+  const { errorText, t } = useI18n();
   const existing = options?.expenseId ? options.existingExpense : options?.prefill;
   const refund = options?.expenseId ? (existing?.amount ?? 0) < 0 : !!options?.refund;
   const { form, setField, handleDateChange, resetForm, getTimestamp } = useTransactionDraft(
@@ -64,9 +66,9 @@ export function useExpenseForm(options?: UseExpenseFormOptions) {
   const [suggested] = useState(() => editing ? undefined : ranked?.suggested);
   const id = form.originalExpenseId ?? (editing ? undefined : suggested);
   const selected = id ? choices?.get(id) : undefined;
-  const problem = id && (!selected ? "Purchase unavailable. Choose another purchase or unlink."
-    : selected.row.date > date ? "The refund date must be on or after the purchase."
-    : remaining(selected.available, amount) < 0 ? "Amount exceeds the remaining purchase amount." : undefined);
+  const problem = id && (!selected ? t("Purchase unavailable. Choose another purchase or unlink.")
+    : selected.row.date > date ? t("The refund date must be on or after the purchase.")
+    : remaining(selected.available, amount) < 0 ? t("Amount exceeds the remaining purchase amount.") : undefined);
   const link = choices && ranked && {
     choices, best: ranked.best, id, selected, problem, amount, date,
     select: (value: string) => setField("originalExpenseId", value),
@@ -79,32 +81,32 @@ export function useExpenseForm(options?: UseExpenseFormOptions) {
     if (isSubmitting) return;
     if (problem) { toast.error(problem); return; }
     if (!form.amount || !form.title.trim() || effectiveForm.category.length === 0) {
-      toast.error("Please enter the amount, title, and category.");
+      toast.error(t("Please enter the amount, title, and category."));
       return;
     }
 
     if ((refund || !options?.expenseId) && !form.cardId) {
-      toast.error(refund ? "Select the card that received the refund." : "Please select the card used for this expense.");
+      toast.error(refund ? t("Select the card that received the refund.") : t("Please select the card used for this expense."));
       return;
     }
     if (refund && effectiveForm.category.includes("Card Transfer")) {
-      toast.error("Choose an expense category for this refund.");
+      toast.error(t("Choose an expense category for this refund."));
       return;
     }
 
     const { valid, amount, error } = validateAmount(form.amount);
     if (!valid || !Number.isFinite(amount)) {
-      toast.error(error ?? "Please enter a valid amount.");
+      toast.error(errorText(error, t("Please enter a valid amount.")));
       return;
     }
 
     if (options?.expenseId && !existing) {
-      toast.error("Could not find this expense. Please try again.");
+      toast.error(t("Could not find this expense. Please try again."));
       return;
     }
     const date = getTimestamp();
     if (!Number.isFinite(date)) {
-      toast.error("Please enter a valid date.");
+      toast.error(t("Please enter a valid date."));
       return;
     }
 
@@ -124,22 +126,22 @@ export function useExpenseForm(options?: UseExpenseFormOptions) {
       };
       if (options?.expenseId) {
         const updated = await localDataStore.updateExpense(options.expenseId, data);
-        if (!updated) throw new Error("Could not find this expense.");
-        toast.success(refund ? "Refund updated." : "Your expense has been updated.");
+        if (!updated) throw new Error(t("Could not find this expense."));
+        toast.success(refund ? t("Refund updated.") : t("Your expense has been updated."));
         options.onSuccess?.();
       } else {
         await localDataStore.addExpense(data);
-        toast.success(refund ? "Refund saved." : "Your expense has been added.");
+        toast.success(refund ? t("Refund saved.") : t("Your expense has been added."));
         resetForm();
         setField("cardId", form.cardId);
         options?.onSuccess?.();
       }
     } catch (error) {
-      if (error instanceof RefundError) { toast.error(error.message); return; }
+      if (error instanceof RefundError) { toast.error(errorText(error.message)); return; }
       toast.error(
-        refund ? "Could not save this refund. Please try again." : options?.expenseId
-          ? "Could not update your expense. Please try again."
-          : "Could not add your expense. Please try again.",
+        refund ? t("Could not save this refund. Please try again.") : options?.expenseId
+          ? t("Could not update your expense. Please try again.")
+          : t("Could not add your expense. Please try again."),
       );
     } finally {
       setIsSubmitting(false);

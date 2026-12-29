@@ -1,5 +1,8 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
+import { LanguageSelect } from "@/components/LanguageSelect";
+
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
@@ -10,6 +13,7 @@ import Link from "next/link";
 import { Button } from "@/components/Button";
 
 export default function RegisterPage() {
+  const { errorText, t } = useI18n();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -44,17 +48,17 @@ export default function RegisterPage() {
     e.preventDefault();
     
     if (!username.trim() || !password.trim() || !confirmPassword.trim()) {
-      toast.error("Please fill out all fields to continue.");
+      toast.error(t("Please fill out all fields to continue."));
       return;
     }
 
     if (password !== confirmPassword) {
-      toast.error("The passwords you entered do not match. Please try again.");
+      toast.error(t("The passwords you entered do not match. Please try again."));
       return;
     }
 
     if (password.length < 6) {
-      toast.error("For security, your password must be at least 6 characters long.");
+      toast.error(t("For security, your password must be at least 6 characters long."));
       return;
     }
 
@@ -62,7 +66,7 @@ export default function RegisterPage() {
     headingToOnboarding.current = true;
     try {
       await register(username.trim(), password);
-      toast.success("Welcome! Your account has been created successfully.");
+      toast.success(t("Welcome! Your account has been created successfully."));
       // replace, not push: signing up should not leave the register form in
       // history behind the onboarding screen.
       router.replace("/onboarding");
@@ -71,9 +75,9 @@ export default function RegisterPage() {
       headingToOnboarding.current = false;
       const message = error instanceof ConvexError ? (error.data as { message: string }).message : error instanceof Error ? error.message : "Account creation failed. Please try again.";
       if (message.toLowerCase().includes("username already exists")) {
-        toast.error("This username is already taken. Please choose another or sign in.");
+        toast.error(t("This username is already taken. Please choose another or sign in."));
       } else {
-        toast.error(message);
+        toast.error(errorText(message));
       }
     } finally {
       setIsLoading(false);
@@ -91,17 +95,18 @@ export default function RegisterPage() {
         animate={{ opacity: 1, y: 0 }}
         className="max-w-md w-full space-y-8"
       >
+        <LanguageSelect compact />
         <div>
           <h2 className="mt-6 text-center text-3xl font-extrabold text-ink-primary">
-            Create an Account
+            {t("Create an Account")}
           </h2>
           <p className="mt-2 text-center text-sm text-ink-secondary">
-            Already have an account?{" "}
+            {t("Already have an account?")}{" "}
             <Link
               href="/login"
               className="font-medium text-ink-link hover:text-ink-link-hover"
             >
-              Sign in
+              {t("Sign in")}
             </Link>
           </p>
         </div>
@@ -110,7 +115,7 @@ export default function RegisterPage() {
           <div className="rounded-md shadow-sm -space-y-px">
             <div>
               <label htmlFor="username" className="sr-only">
-                Username
+                {t("Username")}
               </label>
               <input
                 id="username"
@@ -118,7 +123,7 @@ export default function RegisterPage() {
                 type="text"
                 required
                 className="appearance-none rounded-none relative block w-full px-3 py-2 border border-border-default placeholder-ink-tertiary text-ink-primary bg-surface-raised rounded-t-md focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent focus:z-10 sm:text-sm"
-                placeholder="Username"
+                placeholder={t("Username")}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 disabled={!mounted || isLoading}
@@ -126,7 +131,7 @@ export default function RegisterPage() {
             </div>
             <div>
               <label htmlFor="password" className="sr-only">
-                Password
+                {t("Password")}
               </label>
               <input
                 id="password"
@@ -134,7 +139,7 @@ export default function RegisterPage() {
                 type="password"
                 required
                 className="appearance-none rounded-none relative block w-full px-3 py-2 border border-border-default placeholder-ink-tertiary text-ink-primary bg-surface-raised focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent focus:z-10 sm:text-sm"
-                placeholder="Password (at least 6 characters)"
+                placeholder={t("Password (at least 6 characters)")}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={!mounted || isLoading}
@@ -142,7 +147,7 @@ export default function RegisterPage() {
             </div>
             <div>
               <label htmlFor="confirmPassword" className="sr-only">
-                Confirm Password
+                {t("Confirm Password")}
               </label>
               <input
                 id="confirmPassword"
@@ -150,7 +155,7 @@ export default function RegisterPage() {
                 type="password"
                 required
                 className="appearance-none rounded-none relative block w-full px-3 py-2 border border-border-default placeholder-ink-tertiary text-ink-primary bg-surface-raised rounded-b-md focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent focus:z-10 sm:text-sm"
-                placeholder="Confirm Password"
+                placeholder={t("Confirm Password")}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 disabled={!mounted || isLoading}
@@ -166,7 +171,7 @@ export default function RegisterPage() {
               loading={isLoading}
               className="w-full"
             >
-              Create account
+              {t("Create account")}
             </Button>
           </div>
         </form>

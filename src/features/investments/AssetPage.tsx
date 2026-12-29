@@ -1,3 +1,4 @@
+import { useI18n } from "@/i18n/useI18n";
 import { CurrencyInput } from "@/components/CurrencyInput";
 import { useState } from "react";
 import { ArrowLeft, Pencil } from "lucide-react";
@@ -5,7 +6,6 @@ import { HeaderRow } from "@/components/HeaderRow";
 import { AllocationLegend, AllocationRow } from "./History";
 import { Button } from "@/components/Button";
 import { appLink } from "@/lib/appNavigation";
-import { formatCurrency, formatDate } from "@/lib/formatters";
 import type { Calendar } from "@/contexts/SettingsContext";
 import { localDataStore } from "@/lib/store";
 import { appearance, CategoryMap, selectedIcon } from "./CategoryMap";
@@ -30,6 +30,7 @@ export function AssetPage({
   records: Valuation[];
   calendar: Calendar;
 }) {
+  const { errorText, formatCurrency, formatDate, formatTime, t } = useI18n();
   const [edit, setEdit] = useState<number | "category" | null>(null);
   const [amount, setAmount] = useState(String(current.value));
   const [busy, setBusy] = useState(false);
@@ -58,7 +59,7 @@ export function AssetPage({
   // Keep the unallocated portion visible so the tiles always add up to 100%.
   if (remaining && priced.length)
     priced.push({
-      category: "Unspecified",
+      category: t("Unspecified"),
       assetKey: "rest",
       currency,
       value: remaining,
@@ -72,7 +73,7 @@ export function AssetPage({
     const rest = Math.round((record.value - holdingsTotal(record.holdings)) * 100) / 100;
     if (rest > 0)
       segments.push({
-        name: segments.length ? "Unspecified" : record.category,
+        name: segments.length ? t("Unspecified") : record.category,
         share: rest / record.value,
       });
     return { record, segments };
@@ -88,12 +89,12 @@ export function AssetPage({
       ...(current.icon && { icon: current.icon }),
     };
     const message = valuationError(entry);
-    if (message || !value) return setError(message || "Enter a positive total.");
+    if (message || !value) return setError(errorText(message, t("Enter a positive total.")));
     setBusy(true);
     try {
       await localDataStore.recordInvestment(entry);
     } catch {
-      setError("Could not save this update. Try again.");
+      setError(t("Could not save this update. Try again."));
     } finally {
       setBusy(false);
     }
@@ -104,13 +105,13 @@ export function AssetPage({
         left={
           <a {...appLink("/investments")} className="flex items-center gap-2 py-3 font-medium">
             <ArrowLeft size={20} />
-            Portfolio
+            {t("Portfolio")}
           </a>
         }
         right={
           <Button size="small" variant="secondary" onClick={() => setEdit("category")}>
-            <Pencil size={14} className="mr-2" />
-            Edit asset
+            <Pencil size={14} className="me-2" />
+            {t("Edit asset")}
           </Button>
         }
       />
@@ -139,10 +140,10 @@ export function AssetPage({
             className="space-y-3"
           >
             <label className="block text-sm font-medium">
-              New value
+              {t("New value")}
               <CurrencyInput
                 className="mt-2 text-base"
-                aria-label="New value"
+                aria-label={t("New value")}
                 currencySymbol={currency}
                 value={amount}
                 onChangeValue={(value) => {
@@ -162,15 +163,15 @@ export function AssetPage({
               loading={busy}
               disabled={parseAmount(amount) === current.value}
             >
-              Save update
+              {t("Save update")}
             </Button>
           </form>
         ) : null}
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Holdings</h2>
+            <h2 className="font-semibold">{t("Holdings")}</h2>
             <Button size="small" variant="secondary" onClick={() => setEdit(holdings.length)}>
-              Add holding
+              {t("Add holding")}
             </Button>
           </div>
           {priced.length > 0 && (
@@ -188,28 +189,28 @@ export function AssetPage({
               h.value === undefined && (
                 <button
                   key={i}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl bg-surface-sunken p-4 text-left"
+                  className="flex w-full items-center justify-between gap-3 rounded-xl bg-surface-sunken p-4 text-start"
                   onClick={() => setEdit(i)}
                 >
                   <span className="min-w-0 break-words">
                     <strong className="block">{h.name}</strong>
                     {quantityText(h.quantity)} {h.unit}
                   </span>
-                  <span className="shrink-0 text-sm">Add value</span>
+                  <span className="shrink-0 text-sm">{t("Add value")}</span>
                 </button>
               ),
           )}
         </section>
         <section className="space-y-2 rounded-2xl border border-border-subtle bg-surface-app p-3">
-          <h2 className="font-semibold">Change history</h2>
+          <h2 className="font-semibold">{t("Change history")}</h2>
           <AllocationLegend names={changes.flatMap((c) => c.segments.map((s) => s.name))} />
           {changes.map(({ record: r, segments }, i) => (
             <details key={i}>
               <summary className="cursor-pointer list-none">
                 <AllocationRow date={formatDate(r.recordedAt, calendar)} segments={segments} />
                 <div className="mt-1 flex justify-between text-xs text-ink-secondary">
-                  <span>{new Date(r.recordedAt).toLocaleTimeString("en-GB")}</span>
-                  <span>{r.value ? money(r.value) : "Removed"}</span>
+                  <span>{formatTime(r.recordedAt, true)}</span>
+                  <span>{r.value ? money(r.value) : t("Removed")}</span>
                 </div>
               </summary>
               <div className="mt-2 space-y-1 rounded-xl bg-surface-sunken p-3 text-sm">

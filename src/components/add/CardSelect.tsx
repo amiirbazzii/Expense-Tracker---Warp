@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { CreditCard } from "lucide-react";
 import InputContainer from "@/components/InputContainer";
 
@@ -11,6 +12,7 @@ interface CardSelectProps {
 }
 
 export function CardSelect({ label, value, cards, onChange }: CardSelectProps) {
+  const { t } = useI18n();
   return (
     <InputContainer
       leftIcon={CreditCard}
@@ -27,7 +29,7 @@ export function CardSelect({ label, value, cards, onChange }: CardSelectProps) {
         className="w-full bg-transparent outline-none text-ink-primary placeholder:text-ink-secondary py-1 px-0 appearance-none font-normal"
         required
       >
-        <option value="" className="bg-surface-raised text-ink-primary">Select card</option>
+        <option value="" className="bg-surface-raised text-ink-primary">{t("Select card")}</option>
         {cards.map((card) => (
           <option key={card._id} value={card._id} className="bg-surface-raised text-ink-primary">
             {card.name}

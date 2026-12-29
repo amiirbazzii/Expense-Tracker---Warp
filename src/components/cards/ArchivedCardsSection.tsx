@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -15,6 +16,7 @@ export function ArchivedCardsSection({
   cards,
   onUnarchive,
 }: ArchivedCardsSectionProps) {
+  const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
 
   if (cards.length === 0) return null;
@@ -30,9 +32,9 @@ export function ArchivedCardsSection({
         onClick={() => setIsOpen(!isOpen)}
         className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-ink-secondary hover:text-ink-primary hover:bg-surface-hover transition-colors min-h-[44px]"
         aria-expanded={isOpen}
-        aria-label={isOpen ? "Hide archived cards" : "View archived cards"}
+        aria-label={isOpen ? t("Hide archived cards") : t("View archived cards")}
       >
-        <span>View Archived Cards ({cards.length})</span>
+        <span>{t("View Archived Cards ({count})", { count: cards.length })}</span>
         {isOpen ? (
           <ChevronUp className="h-4 w-4 text-ink-tertiary" />
         ) : (
@@ -63,7 +65,7 @@ export function ArchivedCardsSection({
                       size="small"
                       onClick={() => onUnarchive(card.cardId)}
                     >
-                    Unarchive
+                    {t("Unarchive")}
                   </Button>
                 </div>
               ))}

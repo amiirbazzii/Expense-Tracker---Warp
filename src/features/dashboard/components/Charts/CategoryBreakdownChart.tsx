@@ -1,9 +1,9 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, animate, useMotionValue } from "framer-motion";
 import { useSettings } from "@/contexts/SettingsContext";
-import { formatCurrency } from "@/lib/formatters";
 import { CHART_COLORS } from "@/lib/design/chartColors";
 
 interface CategoryBreakdownChartProps {
@@ -13,6 +13,7 @@ interface CategoryBreakdownChartProps {
 }
 
 export function CategoryBreakdownChart({ categoryTotals, transactionTotal, title }: CategoryBreakdownChartProps) {
+  const { formatCurrency, t } = useI18n();
   const { settings } = useSettings();
 
   const allLegend = useMemo(() => {
@@ -129,7 +130,7 @@ export function CategoryBreakdownChart({ categoryTotals, transactionTotal, title
 
   if (!allLegend.length) return null;
 
-  const centerTitle = selected ? `Total ${selected}` : (title ?? "Total");
+  const centerTitle = selected ? t("Total {name}", { name: selected }) : (title ?? t("Total"));
   // A transaction tagged with two categories contributes to both segments,
   // but must only count once toward the overall amount.
   const centerValue = selected ? enabledTotal : (transactionTotal ?? enabledTotal);
@@ -207,7 +208,7 @@ export function CategoryBreakdownChart({ categoryTotals, transactionTotal, title
               textAnchor="middle"
               style={{ fill: "var(--danger-text)", fontSize: 34, fontWeight: 800 }}
             >
-              {settings ? formatCurrency(centerValue, settings.currency) : centerValue.toLocaleString()}
+              {formatCurrency(centerValue, settings?.currency ?? "USD")}
             </text>
           </motion.g>
         </svg>

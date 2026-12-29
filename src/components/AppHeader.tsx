@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import React, { useState } from "react";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -8,32 +9,33 @@ import { ArrowLeft } from "lucide-react";
 import { useSyncStatus } from "@/hooks/useSyncStatus";
 import { appLink } from "@/lib/appNavigation";
 
-const MAIN_PAGES: Record<string, string> = {
+import type { Label } from "@/i18n/messages";
+
+const MAIN_PAGES: Record<string, Label> = {
   "/dashboard": "Report",
   "/investments": "Portfolio",
   "/add": "Add Transaction",
-  "/settings": "Setting",
+  "/settings": "Settings",
   "/expenses": "Add Transaction",
   "/income": "Add Transaction",
 };
 
-function deriveTitleFromPath(pathname: string): string {
-  if (MAIN_PAGES[pathname]) return MAIN_PAGES[pathname];
-  // Fallback: take the first segment after root
-  const parts = pathname.split("?")[0].split("/").filter(Boolean);
-  if (parts.length === 0) return "Home";
-  const first = parts[0];
-  // Normalize
-  return first.replace(/[-_]/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
-}
+const SECONDARY_PAGES: Record<string, Label> = {
+  "/loans": "Loans",
+  "/cards": "Cards",
+  "/expenses/edit": "Edit Expense",
+  "/income/edit": "Edit Income",
+  "/ask-ai": "Ask AI",
+};
 
 function SyncDot({ pathname }: { pathname: string }) {
+  const { t } = useI18n();
   const status = useSyncStatus();
   const look = {
-    synced: { className: "bg-sync-synced", title: "Synced" },
-    syncing: { className: "bg-sync-syncing", title: "Syncing changes…" },
-    offline: { className: "bg-sync-offline", title: "Offline — changes are saved on this device" },
-    attention: { className: "bg-sync-attention", title: "Sync needs attention. View details in Settings" },
+    synced: { className: "bg-sync-synced", title: t("Synced") },
+    syncing: { className: "bg-sync-syncing", title: t("Syncing changes…") },
+    offline: { className: "bg-sync-offline", title: t("Offline — changes are saved on this device") },
+    attention: { className: "bg-sync-attention", title: t("Sync needs attention. View details in Settings") },
   }[status];
 
   const dot = (
@@ -60,11 +62,12 @@ export function AppHeader({
   title?: string;
   right?: React.ReactNode;
 }) {
+  const { t } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
 
   const isMain = pathname in MAIN_PAGES;
-  const title = overrideTitle || deriveTitleFromPath(pathname);
+  const title = overrideTitle || t(MAIN_PAGES[pathname] ?? SECONDARY_PAGES[pathname] ?? "Home");
   const [logoError, setLogoError] = useState(false);
   const [usePngFallback, setUsePngFallback] = useState(false);
 
@@ -81,7 +84,7 @@ export function AppHeader({
               <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg overflow-hidden bg-surface-raised">
                 <Image
                   src={usePngFallback ? "/logo.png" : "/logo.webp"}
-                  alt="Spendly Logo"
+                  alt={t("Spendly Logo")}
                   width={24}
                   height={24}
                   priority
@@ -99,7 +102,7 @@ export function AppHeader({
                 />
               </div>
             )}
-            <h1 className="text-xl font-bold text-ink-primary pr-2">{title}</h1>
+            <h1 className="text-xl font-bold text-ink-primary pe-2">{title}</h1>
             <SyncDot pathname={pathname} />
           </div>
         }
@@ -116,8 +119,8 @@ export function AppHeader({
           <button
             onClick={() => router.back()}
             className="p-2 text-ink-secondary hover:text-ink-primary hover:bg-surface-hover rounded-full transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-            aria-label="Go back"
-            title="Go Back"
+            aria-label={t("Go back")}
+            title={t("Go Back")}
           >
             <ArrowLeft size={20} />
           </button>

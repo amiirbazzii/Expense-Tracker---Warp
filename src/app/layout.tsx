@@ -1,3 +1,4 @@
+import { languageInitScript } from "@/i18n/language";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./critical.css";
@@ -131,8 +132,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang="en" dir="ltr" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: languageInitScript }} />
         {android && <script dangerouslySetInnerHTML={{ __html: androidPortScript }} />}
         <script
           dangerouslySetInnerHTML={{

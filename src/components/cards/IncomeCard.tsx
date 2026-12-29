@@ -1,12 +1,12 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { navigate } from "@/lib/appNavigation";
 import type { IncomeDoc } from "@/lib/store";
 import { CreditCard, Calendar, Trash2, Edit } from "lucide-react";
 import { useSettings } from "@/contexts/SettingsContext";
-import { formatCurrency, formatDate } from "@/lib/formatters";
 import { DropdownMenu } from "@/components/DropdownMenu";
 import { TransactionBalanceMenuRow } from "@/components/cards/TransactionBalanceMenuRow";
 
@@ -29,6 +29,7 @@ export function IncomeCard({
   onEdit,
   hideTags,
 }: IncomeCardProps) {
+  const { formatCurrency, formatTransactionDate, t } = useI18n();
   const { settings } = useSettings();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -37,7 +38,7 @@ export function IncomeCard({
   const hasTransactionBalance = income.balanceAfterTransaction !== undefined;
   const transactionActionPadding = hasTransactionBalance
     ? "px-4"
-    : "pl-4 pr-7";
+    : "ps-4 pe-7";
 
   const handleDelete = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -84,7 +85,7 @@ export function IncomeCard({
           {/* Title row with price at the end */}
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0 flex-1">
-              <h3 className="text-base leading-6 font-semibold text-ink-primary truncate pr-2">
+              <h3 className="text-base leading-6 font-semibold text-ink-primary truncate pe-2">
                 {income.source}
               </h3>
               {status && (
@@ -94,29 +95,25 @@ export function IncomeCard({
                       : "bg-danger-surface text-danger-text"
                     }`}
                 >
-                  {status}
+                  {status === "pending" ? t("pending") : t("failed")}
                 </span>
               )}
             </div>
-            <p className="text-[16px] leading-5 font-semibold text-ink-success whitespace-nowrap">
+            <p dir="ltr" className="text-[16px] leading-5 font-semibold text-ink-success whitespace-nowrap">
               +
-              {settings
-                ? formatCurrency(income.amount, settings.currency)
-                : income.amount.toFixed(2)}
+              {formatCurrency(income.amount, settings?.currency ?? "USD")}
             </p>
           </div>
           {/* Info row */}
           <div className="mt-1.5 flex items-center gap-4 text-[13px] leading-5 text-ink-secondary">
             <span className="inline-flex items-center min-w-0">
-              <CreditCard className="w-[14px] h-[14px] mr-1.5 text-ink-tertiary" />
+              <CreditCard className="w-[14px] h-[14px] me-1.5 text-ink-tertiary" />
               <span className="truncate">{cardName}</span>
             </span>
             <span className="inline-flex items-center">
-              <Calendar className="w-[14px] h-[14px] mr-1.5 text-ink-tertiary" />
+              <Calendar className="w-[14px] h-[14px] me-1.5 text-ink-tertiary" />
               <span>
-                {settings
-                  ? formatDate(income.date, settings.calendar, "yyyy ,d MMM")
-                  : new Date(income.date).toLocaleDateString()}
+                {formatTransactionDate(income.date, settings?.calendar ?? "gregorian")}
               </span>
             </span>
           </div>
@@ -162,10 +159,10 @@ export function IncomeCard({
               e.stopPropagation();
               onRetry(income._id);
             }}
-            className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-ink-link hover:bg-surface-hover text-left`}
+            className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-ink-link hover:bg-surface-hover text-start`}
           >
             <svg
-              className="w-3.5 h-3.5 mr-2"
+              className="w-3.5 h-3.5 me-2"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -177,25 +174,25 @@ export function IncomeCard({
                 d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
               />
             </svg>
-            Retry Sync
+            {t("Retry Sync")}
           </button>
         )}
         {/* Pending rows stay editable offline; only rejected rows lose Edit. */}
         {status !== "failed" && (
           <button
             onClick={handleEdit}
-            className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-ink-primary hover:bg-surface-hover text-left`}
+            className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-ink-primary hover:bg-surface-hover text-start`}
           >
-            <Edit size={14} className="mr-2" />
-            Edit
+            <Edit size={14} className="me-2" />
+            {t("Edit")}
           </button>
         )}
         <button
           onClick={handleDelete}
-          className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-danger-text hover:bg-surface-hover text-left`}
+          className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-danger-text hover:bg-surface-hover text-start`}
         >
-          <Trash2 size={14} className="mr-2" />
-          Delete
+          <Trash2 size={14} className="me-2" />
+          {t("Delete")}
         </button>
         <TransactionBalanceMenuRow
           balance={income.balanceAfterTransaction}

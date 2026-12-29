@@ -1,5 +1,8 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
+import { translator } from "@/i18n/messages";
+import { deviceLanguage } from "@/i18n/language";
 import { useState } from "react";
 import { toast } from "sonner";
 import { localDataStore } from "@/lib/store";
@@ -20,6 +23,7 @@ interface UseCardTransferResult {
 }
 
 export function useCardTransfer(): UseCardTransferResult {
+  const { errorText, t } = useI18n();
   const [fromCard, setFromCard] = useState("");
   const [toCard, setToCard] = useState("");
   const [amount, setAmount] = useState("");
@@ -33,18 +37,18 @@ export function useCardTransfer(): UseCardTransferResult {
 
   const handleTransfer = async (cards: CardDoc[], token: unknown) => {
     if (!fromCard || !toCard || !amount) {
-      toast.error("Please select both cards and enter an amount.");
+      toast.error(t("Please select both cards and enter an amount."));
       return;
     }
 
     if (fromCard === toCard) {
-      toast.error("Source and destination cards cannot be the same.");
+      toast.error(t("Source and destination cards cannot be the same."));
       return;
     }
 
     const transferAmount = parseFloat(amount);
     if (isNaN(transferAmount) || transferAmount <= 0) {
-      toast.error("Please enter a valid amount to transfer.");
+      toast.error(t("Please enter a valid amount to transfer."));
       return;
     }
 
@@ -57,13 +61,13 @@ export function useCardTransfer(): UseCardTransferResult {
       await recordCardTransfer({
         fromCard, toCard, fromCardName, toCardName, amount: transferAmount, date: Date.now(), token,
       });
-      toast.success("Transfer saved on this device.");
+      toast.success(t("Transfer saved on this device."));
       resetTransfer();
     } catch (error: unknown) {
       const message =
         error && typeof error === "object" && "data" in error
-          ? (error as { data: string }).data
-          : "The transfer could not be completed. Please try again.";
+          ? errorText((error as { data: string }).data)
+          : t("The transfer could not be completed. Please try again.");
       toast.error(message);
     } finally {
       setIsTransferring(false);
@@ -134,6 +138,6 @@ export async function recordCardTransfer({
   try {
     await localDataStore.refresh();
   } catch {
-    toast.error("Transfer saved. Reopen the app to see it.");
+    toast.error(translator(deviceLanguage()).t("Transfer saved. Reopen the app to see it."));
   }
 }

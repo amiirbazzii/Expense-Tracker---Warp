@@ -1,8 +1,8 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import { useSettings } from "@/contexts/SettingsContext";
-import { formatCurrency } from "@/lib/formatters";
 
 interface SummaryCardsProps {
   totalIncome: number;
@@ -11,6 +11,7 @@ interface SummaryCardsProps {
 }
 
 export function SummaryCards({ totalIncome, totalExpenses, isLoading }: SummaryCardsProps) {
+  const { formatCurrency, t } = useI18n();
   const { settings } = useSettings();
 
   return (
@@ -23,9 +24,9 @@ export function SummaryCards({ totalIncome, totalExpenses, isLoading }: SummaryC
                 <TrendingUp className="text-sync-synced" size={24} />
               </div>
               <div>
-                <span className="text-sm font-medium text-ink-secondary">Total Income</span>
+                <span className="text-sm font-medium text-ink-secondary">{t("Total Income")}</span>
                 <div className="text-lg font-bold text-ink-primary">
-                  {settings ? formatCurrency(totalIncome, settings.currency) : `$${totalIncome.toFixed(2)}`}
+                  {formatCurrency(totalIncome, settings?.currency ?? "USD")}
                 </div>
               </div>
             </div>
@@ -41,9 +42,9 @@ export function SummaryCards({ totalIncome, totalExpenses, isLoading }: SummaryC
                 <TrendingDown className="text-danger-text" size={24} />
               </div>
               <div>
-                <span className="text-sm font-medium text-ink-secondary">Total Expenses</span>
+                <span className="text-sm font-medium text-ink-secondary">{t("Total Expenses")}</span>
                 <div className="text-lg font-bold text-ink-primary">
-                {settings ? formatCurrency(totalExpenses, settings.currency) : `$${totalExpenses.toFixed(2)}`}
+                {formatCurrency(totalExpenses, settings?.currency ?? "USD")}
                 </div>
               </div>
             </div>

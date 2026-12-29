@@ -1,11 +1,16 @@
+import { useI18n } from "@/i18n/useI18n";
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { useSettings } from "@/contexts/SettingsContext";
 import { useAuth } from '@/contexts/AuthContext';
 import localforage from 'localforage';
 import { useOfflineFirstData } from './useOfflineFirstData';
 
 export function useDataBackup() {
+  const { formatDate, language, t } = useI18n();
   const [isExporting, setIsExporting] = useState(false);
+  const { settings } = useSettings();
+  const calendar = settings?.calendar ?? "gregorian";
   const { user } = useAuth();
   
   // Use offline-first data hook (automatically falls back to IndexedDB when offline)
@@ -25,7 +30,7 @@ export function useDataBackup() {
     setIsExporting(true);
     try {
       if (!allExpenses || !allIncome || !allCategories || !allForValues || !allCards) {
-        toast.error('No data available. Please create a backup first.');
+        toast.error(t("No data available. Please create a backup first."));
         setIsExporting(false);
         return;
       }
@@ -64,11 +69,10 @@ export function useDataBackup() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
       
-      const source = isUsingOfflineData ? ' (from offline backup)' : '';
-      toast.success(`Backup exported successfully!${source}`);
+      toast.success(isUsingOfflineData ? t("Backup exported successfully! (from offline backup)") : t("Backup exported successfully!"));
     } catch (error) {
       console.error('Export failed:', error);
-      toast.error('Failed to export backup');
+      toast.error(t("Failed to export backup"));
     } finally {
       setIsExporting(false);
     }
@@ -78,13 +82,13 @@ export function useDataBackup() {
     setIsExporting(true);
     try {
       if (!allExpenses || !allIncome || !allCategories || !allForValues || !allCards) {
-        toast.error('No data available to backup.');
+        toast.error(t("No data available to backup."));
         setIsExporting(false);
         return;
       }
       
       if (isUsingOfflineData) {
-        toast.info('Already using offline data. Backup will overwrite existing backup.');
+        toast.info(t("Already using offline data. Backup will overwrite existing backup."));
       }
 
       const backupData = {
@@ -114,10 +118,10 @@ export function useDataBackup() {
       console.log('Income:', allIncome.length);
       console.log('Categories:', allCategories.length);
       
-      toast.success(`Backup saved successfully! (${allExpenses.length} expenses, ${allIncome.length} income)`);
+      toast.success(t("Backup saved successfully! ({expenses} expenses, {income} income)", { expenses: allExpenses.length, income: allIncome.length }));
     } catch (error) {
       console.error('Save to IndexedDB failed:', error);
-      toast.error('Failed to save backup to IndexedDB');
+      toast.error(t("Failed to save backup to IndexedDB"));
     } finally {
       setIsExporting(false);
     }
@@ -149,7 +153,7 @@ export function useDataBackup() {
     setIsExporting(true);
     try {
       if (!allExpenses || !allIncome || !allCategories || !allForValues || !allCards) {
-        toast.error('No data available. Please create a backup first.');
+        toast.error(t("No data available. Please create a backup first."));
         setIsExporting(false);
         return;
       }
@@ -170,48 +174,50 @@ export function useDataBackup() {
       
       // Helper function to get card name
       const getCardName = (cardId: string | undefined) => {
-        if (!cardId) return 'N/A';
+        if (!cardId) return t("N/A");
         return cardMap.get(cardId) || cardId;
       };
       
       // Format expenses for Excel
       const expensesData = (allExpenses as any[]).map((exp: any) => ({
-        Date: new Date(exp.date).toLocaleDateString(),
-        Title: exp.title,
-        Amount: exp.amount,
-        Categories: Array.isArray(exp.category) ? exp.category.join(', ') : exp.category,
-        For: Array.isArray(exp.for) ? exp.for.join(', ') : exp.for || 'N/A',
-        Card: getCardName(exp.cardId)
+        [t("Date")]: formatDate(exp.date, calendar),
+        [t("Title")]: exp.title,
+        [t("Amount")]: exp.amount,
+        [t("Categories")]: Array.isArray(exp.category) ? exp.category.join(', ') : exp.category,
+        [t("For")]: Array.isArray(exp.for) ? exp.for.join(', ') : exp.for || t("N/A"),
+        [t("Card")]: getCardName(exp.cardId)
       }));
       
       // Format income for Excel
       const incomeData = (allIncome as any[]).map((inc: any) => ({
-        Date: new Date(inc.date).toLocaleDateString(),
-        Source: inc.source,
-        Amount: inc.amount,
-        Category: inc.category,
-        Card: getCardName(inc.cardId),
-        Notes: inc.notes || ''
+        [t("Date")]: formatDate(inc.date, calendar),
+        [t("Source")]: inc.source,
+        [t("Amount")]: inc.amount,
+        [t("Category")]: inc.category,
+        [t("Card")]: getCardName(inc.cardId),
+        [t("Notes")]: inc.notes || ''
       }));
       
       // Format categories for Excel
       const categoriesData = (allCategories as any[]).map((cat: any) => ({
-        Name: cat.name,
-        Type: cat.type || 'N/A'
+        [t("Name")]: cat.name,
+        [t("Type")]: language === "fa" && (cat.type === "income" || cat.type === "expense")
+          ? t(cat.type === "income" ? "Income" : "Expense")
+          : cat.type || t("N/A")
       }));
       
       // Format cards for Excel
       const cardsData = (allCards as any[]).map((card: any) => ({
-        ID: card.cardId,
-        Name: card.cardName || 'Unnamed Card',
-        Balance: card.balance || 0,
-        'Total Income': card.totalIncome || 0,
-        'Total Expenses': card.totalExpenses || 0
+        [t("ID")]: card.cardId,
+        [t("Name")]: card.cardName || t("Unnamed Card"),
+        [t("Balance")]: card.balance || 0,
+        [t("Total Income")]: card.totalIncome || 0,
+        [t("Total Expenses")]: card.totalExpenses || 0
       }));
       
       // Format for values for Excel
       const forValuesData = (allForValues as any[]).map((fv: any) => ({
-        Value: fv.value
+        [t("Value")]: fv.value
       }));
       
       // Dynamically import xlsx on the client to avoid SSR bundling
@@ -219,43 +225,43 @@ export function useDataBackup() {
 
       // Create workbook
       const wb = XLSX.utils.book_new();
+      if (language === "fa") wb.Workbook = { Views: [{ RTL: true }] };
       
       // Add sheets
-      const expensesSheet = XLSX.utils.json_to_sheet(expensesData.length > 0 ? expensesData : [{ Message: 'No expenses found' }]);
-      const incomeSheet = XLSX.utils.json_to_sheet(incomeData.length > 0 ? incomeData : [{ Message: 'No income found' }]);
-      const categoriesSheet = XLSX.utils.json_to_sheet(categoriesData.length > 0 ? categoriesData : [{ Message: 'No categories found' }]);
-      const forValuesSheet = XLSX.utils.json_to_sheet(forValuesData.length > 0 ? forValuesData : [{ Message: 'No for values found' }]);
-      const cardsSheet = XLSX.utils.json_to_sheet(cardsData.length > 0 ? cardsData : [{ Message: 'No cards found' }]);
+      const expensesSheet = XLSX.utils.json_to_sheet(expensesData.length > 0 ? expensesData : [{ [t("Message")]: t("No expenses found") }]);
+      const incomeSheet = XLSX.utils.json_to_sheet(incomeData.length > 0 ? incomeData : [{ [t("Message")]: t("No income found") }]);
+      const categoriesSheet = XLSX.utils.json_to_sheet(categoriesData.length > 0 ? categoriesData : [{ [t("Message")]: t("No categories found") }]);
+      const forValuesSheet = XLSX.utils.json_to_sheet(forValuesData.length > 0 ? forValuesData : [{ [t("Message")]: t("No for values found") }]);
+      const cardsSheet = XLSX.utils.json_to_sheet(cardsData.length > 0 ? cardsData : [{ [t("Message")]: t("No cards found") }]);
       
-      XLSX.utils.book_append_sheet(wb, expensesSheet, 'Expenses');
-      XLSX.utils.book_append_sheet(wb, incomeSheet, 'Income');
-      XLSX.utils.book_append_sheet(wb, categoriesSheet, 'Categories');
-      XLSX.utils.book_append_sheet(wb, forValuesSheet, 'For Values');
-      XLSX.utils.book_append_sheet(wb, cardsSheet, 'Cards');
+      XLSX.utils.book_append_sheet(wb, expensesSheet, t("Expenses"));
+      XLSX.utils.book_append_sheet(wb, incomeSheet, t("Income"));
+      XLSX.utils.book_append_sheet(wb, categoriesSheet, t("Categories"));
+      XLSX.utils.book_append_sheet(wb, forValuesSheet, t("For Values"));
+      XLSX.utils.book_append_sheet(wb, cardsSheet, t("Cards"));
       
       if (investments.length) {
         const valuations = investments.map(({ recordedAt, category, currency, value }) => ({
-          Updated: new Date(recordedAt).toISOString(), Category: category,
-          Currency: currency === "IRR" ? "Toman" : currency, Value: value,
+          [t("Updated")]: new Date(recordedAt).toISOString(), [t("Category")]: category,
+          [t("Currency")]: currency === "IRR" ? t("Toman") : currency, [t("Value")]: value,
         }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(valuations), 'Portfolio history');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(valuations), t("Portfolio history"));
         const holdings = investments.flatMap(({ holdings }, i) =>
           holdings.map(({ name, quantity, unit, value }) => ({
-            Updated: valuations[i].Updated, Category: valuations[i].Category,
-            Holding: name, Quantity: quantity, Unit: unit, Currency: valuations[i].Currency, Value: value,
+            [t("Updated")]: valuations[i][t("Updated")], [t("Category")]: valuations[i][t("Category")],
+            [t("Holding")]: name, [t("Quantity")]: quantity, [t("Unit")]: unit, [t("Currency")]: valuations[i][t("Currency")], [t("Value")]: value,
           }))
         );
-        if (holdings.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(holdings), 'Holdings');
+        if (holdings.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(holdings), t("Holdings"));
       }
 
       // Generate Excel file
       XLSX.writeFile(wb, `expense-tracker-export-${new Date().toISOString().split('T')[0]}.xlsx`);
       
-      const source = isUsingOfflineData ? ' (from offline backup)' : '';
-      toast.success(`Excel file exported successfully!${source}`);
+      toast.success(isUsingOfflineData ? t("Excel file exported successfully! (from offline backup)") : t("Excel file exported successfully!"));
     } catch (error) {
       console.error('Excel export failed:', error);
-      toast.error('Failed to export Excel file');
+      toast.error(t("Failed to export Excel file"));
     } finally {
       setIsExporting(false);
     }

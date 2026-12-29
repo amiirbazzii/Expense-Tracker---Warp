@@ -2,6 +2,7 @@
 
 import { createContext, useContext, ReactNode, useEffect, useState } from "react";
 import { useQuery } from "convex/react";
+import { deviceLanguage } from "@/i18n/language";
 import { useAuth } from "./AuthContext";
 import { api } from "../../convex/_generated/api";
 import { Doc } from "../../convex/_generated/dataModel";
@@ -29,10 +30,10 @@ const SettingsContext = createContext<SettingsContextType | undefined>(undefined
 /** Present the local record in the Doc shape the rest of the app consumes. */
 function toDoc(local: LocalUserSettings): Doc<"userSettings"> {
   return {
-    _id: "local" as any,
+    _id: "local" as Doc<"userSettings">["_id"],
     _creationTime: local.updatedAt,
     updatedAt: local.updatedAt,
-    userId: "" as any,
+    userId: "" as Doc<"userSettings">["userId"],
     currency: local.currency,
     calendar: local.calendar,
     language: local.language,
@@ -91,10 +92,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   // Read the local record first — this is what an offline reload renders from.
   useEffect(() => {
     let cancelled = false;
-    getLocalSettings()
+    const read = token ? getLocalSettings() : Promise.resolve(null);
+    read
       .then((stored) => {
         if (cancelled) return;
-        if (stored) setLocalSettings(stored);
+        setLocalSettings(stored);
       })
       .catch((error) => console.error("Failed to load local settings:", error))
       .finally(() => {
@@ -103,7 +105,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [token]);
 
   // Hydrate the local record from the server copy — but never over a change
   // that has not been delivered yet, or reconnect would visibly revert it.
@@ -134,6 +136,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     if (!token) {
       console.error("Authentication token not found. Cannot update settings.");
       return;
+    }
+
+    // A new account can start in the language selected on the login page.
+    // Carry that choice into its first preference write.
+    if (!localSettings && !onlineSettings && !args.language && deviceLanguage() === "fa") {
+      args = { ...args, language: "fa" };
     }
 
     // Local first, then the shared FIFO queue — the engine drains it right

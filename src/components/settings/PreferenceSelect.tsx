@@ -5,26 +5,29 @@ import { LucideIcon } from "lucide-react";
 interface Option {
   value: string;
   label: string;
+  lang?: string;
 }
 
 interface PreferenceSelectProps {
   label: string;
   icon?: LucideIcon;
+  compact?: boolean;
   value: string;
   onChange: (value: string) => Promise<void> | void;
   options: Option[];
 }
 
-export function PreferenceSelect({
-  label,
-  value,
-  onChange,
-  options,
-}: PreferenceSelectProps) {
+export function PreferenceSelect({ label, value, onChange, options, compact }: PreferenceSelectProps) {
   return (
-    <div className="w-full flex items-center justify-between px-4 py-3">
+    <div
+      role="group"
+      aria-label={label}
+      className={
+        compact ? "flex justify-center" : "w-full flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+      }
+    >
       {/* Label */}
-      <p className="font-medium text-[16px] text-ink-primary whitespace-nowrap">
+      <p className={compact ? "sr-only" : "font-medium text-[16px] text-ink-primary whitespace-nowrap"}>
         {label}
       </p>
 
@@ -37,6 +40,7 @@ export function PreferenceSelect({
           return (
             <button
               key={opt.value}
+              lang={opt.lang}
               type="button"
               aria-pressed={isSelected}
               onClick={async () => {
@@ -58,4 +62,3 @@ export function PreferenceSelect({
     </div>
   );
 }
-

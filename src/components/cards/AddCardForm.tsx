@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { CreditCard, Plus } from "lucide-react";
@@ -12,6 +13,7 @@ interface AddCardFormProps {
 }
 
 export function AddCardForm({ onAddCard, isSubmitting }: AddCardFormProps) {
+  const { t } = useI18n();
   const [cardName, setCardName] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -36,9 +38,9 @@ export function AddCardForm({ onAddCard, isSubmitting }: AddCardFormProps) {
       className="rounded-xl border border-border-subtle bg-surface-app p-4 mb-4"
     >
       <div className="mb-2">
-        <h2 className="text-lg font-semibold text-ink-primary">Add New Card</h2>
+        <h2 className="text-lg font-semibold text-ink-primary">{t("Add New Card")}</h2>
         <p className="text-sm text-ink-secondary">
-          Enter a name for your new card
+          {t("Enter a name for your new card")}
         </p>
       </div>
       <form onSubmit={handleSubmit} className="flex items-center space-x-2">
@@ -52,7 +54,7 @@ export function AddCardForm({ onAddCard, isSubmitting }: AddCardFormProps) {
             value={cardName}
             onChange={(e) => setCardName(e.target.value)}
             onKeyDown={handleKeyPress}
-            placeholder="Card name ..."
+            placeholder={t("Card name ...")}
             className="w-full bg-transparent outline-none border-0 text-ink-primary placeholder:text-ink-secondary"
           />
         </InputContainer>
@@ -63,8 +65,8 @@ export function AddCardForm({ onAddCard, isSubmitting }: AddCardFormProps) {
           loading={isSubmitting}
           buttonType="icon"
           icon={<Plus size={20} />}
-          aria-label="Add card"
-          title="Add card"
+          aria-label={t("Add card")}
+          title={t("Add card")}
         />
       </form>
     </motion.div>

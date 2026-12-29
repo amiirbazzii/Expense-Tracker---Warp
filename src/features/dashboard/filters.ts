@@ -10,7 +10,7 @@ export const periods = {
   last7Days: "Last 7 days",
   last30Days: "Last 30 days",
   custom: "Custom",
-};
+} as const;
 
 // "month" represents a specific month reached using the dashboard arrows.
 export type DatePreset = keyof typeof periods | "month";

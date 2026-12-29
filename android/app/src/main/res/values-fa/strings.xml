@@ -1,0 +1,21 @@
+<resources>
+    <string name="update_title">به‌روزرسانی اندروید آماده است</string>
+    <string name="update_info">برای دریافت امکانات جدید، آخرین نسخهٔ اندروید اسپندلی را نصب کنید. نسخهٔ فعلی همچنان آفلاین کار می‌کند.</string>
+    <string name="later">بعداً</string>
+    <string name="view_release">مشاهدهٔ نسخهٔ جدید</string>
+    <string name="sms_title">پیامک‌های بانکی بررسی شوند؟</string>
+    <string name="sms_info">اسپندلی برای تشخیص هزینه‌ها و درآمدها در پیامک‌های بانکی ۳۰ روز گذشته به دسترسی پیامک نیاز دارد. پیامک‌ها روی همین گوشی بررسی می‌شوند. فقط تراکنش‌هایی که ثبت می‌کنید با حسابتان همگام می‌شوند. می‌توانید این قابلیت را در بخش پیامک‌های بانکی تنظیمات غیرفعال کنید.</string>
+    <string name="cancel">انصراف</string>
+    <string name="proceed">ادامه</string>
+    <string name="alerts_title">برای پیامک‌های بانکی اعلان دریافت کنید؟</string>
+    <string name="alerts_info">اسپندلی پیامک‌های جدید را روی همین گوشی بررسی می‌کند، حتی وقتی برنامه بسته است. اعلان‌ها مبلغ به تومان و در صورت وجود، نام بانک و چهار رقم آخر کارت را نشان می‌دهند. نمایش اطلاعات روی صفحهٔ قفل به تنظیمات اندروید بستگی دارد. فقط تراکنش‌هایی که ذخیره می‌کنید ثبت می‌شوند.</string>
+    <string name="allow_alerts">فعال کردن اعلان‌ها</string>
+    <string name="bank_channel">تراکنش‌های بانکی</string>
+    <string name="channel_description">بررسی هزینه، درآمد یا برگشت وجه جدید در پیامک بانکی.</string>
+    <string name="redacted">یک تراکنش برای بررسی آماده است.</string>
+    <string name="review_save">بررسی و ثبت</string>
+    <string name="refund_detected">برگشت وجه شناسایی شد</string>
+    <string name="possible_transfer">انتقال احتمالی</string>
+    <string name="income_detected">درآمد شناسایی شد</string>
+    <string name="expense_detected">هزینه شناسایی شد</string>
+</resources>

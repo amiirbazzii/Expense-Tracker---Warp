@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { BottomSheet } from "@/components/BottomSheet";
 import { IncomeFormFields } from "@/components/income/IncomeFormFields";
 import { useIncomeForm } from "@/hooks/useIncomeForm";
@@ -14,8 +15,9 @@ interface EditIncomeSheetProps {
 }
 
 export function EditIncomeSheet({ incomeId, open, onClose, onSuccess }: EditIncomeSheetProps) {
+  const { t } = useI18n();
   return (
-    <BottomSheet open={open} onClose={onClose} title="Edit Income">
+    <BottomSheet open={open} onClose={onClose} title={t("Edit Income")}>
       {incomeId && (
         <IncomeEditor
           key={incomeId}
@@ -31,6 +33,7 @@ export function EditIncomeSheet({ incomeId, open, onClose, onSuccess }: EditInco
 }
 
 function IncomeEditor({ id, onSaved }: { id: string; onSaved: () => void }) {
+  const { t } = useI18n();
   const { income, cards } = useLocalData();
   const record = income.find((row) => row._id === id);
   const { form, setField, handleDateChange, handleSubmit, isSubmitting } = useIncomeForm({
@@ -53,7 +56,7 @@ function IncomeEditor({ id, onSaved }: { id: string; onSaved: () => void }) {
       isSubmitting={isSubmitting}
       activeCards={cards.map((card) => ({ _id: card.cardId, name: card.cardName }))}
       catSuggestions={fetchCategorySuggestions}
-      submitLabel="Update Income"
+      submitLabel={t("Update Income")}
     />
   );
 }

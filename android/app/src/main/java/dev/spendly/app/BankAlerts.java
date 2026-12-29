@@ -12,6 +12,8 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.net.Uri;
 
+import java.text.NumberFormat;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -51,12 +53,21 @@ final class BankAlerts {
         return !user.equals(owner()) ? "off" : allowed() ? "on" : "blocked";
     }
 
-    void enable(String user) {
-        NotificationChannel channel = new NotificationChannel(CHANNEL, "Bank transactions",
+    void refreshChannel() {
+        if (manager.getNotificationChannel(CHANNEL) != null) configureChannel();
+    }
+
+    private void configureChannel() {
+        Context localized = AppLanguage.localized(context);
+        NotificationChannel channel = new NotificationChannel(CHANNEL, localized.getString(R.string.bank_channel),
             NotificationManager.IMPORTANCE_HIGH);
-        channel.setDescription("Review a new expense, income or refund from a bank message.");
+        channel.setDescription(localized.getString(R.string.channel_description));
         channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
         manager.createNotificationChannel(channel);
+    }
+
+    void enable(String user) {
+        configureChannel();
         if (!user.equals(owner())) disable();
         preferences.edit().putString(OWNER, user).apply();
     }
@@ -116,30 +127,44 @@ final class BankAlerts {
             .setData(Uri.fromParts("spendly-review", token, null));
         PendingIntent tap = PendingIntent.getActivity(context, 0, open,
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_ONE_SHOT);
-        BankSms row = suggestion.row;
-        String title = title(row);
-        Notification redacted = new Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_transaction).setContentTitle("Spendly")
-            .setContentText("A transaction is ready to review.").build();
-        Notification notice = new Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_transaction)
-            .setColor("income".equals(row.kind) ? 0xff00795d : 0xff3669c9)
-            .setContentTitle(title)
-            .setContentText("Check the details before saving to Spendly.")
-            .addAction(new Notification.Action.Builder(null, "Review and save", tap).build())
-            .setWhen(suggestion.date).setShowWhen(true)
-            .setContentIntent(tap).setAutoCancel(true).setTimeoutAfter(EXPIRY)
-            .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(redacted)
-            .build();
-        manager.notify(token, NOTICE, notice);
+        manager.notify(token, NOTICE, buildNotification(context, suggestion.row, suggestion.date, tap));
         SharedPreferences.Editor edit = preferences.edit();
         for (String id : preferences.getAll().keySet()) if (!OWNER.equals(id) && !fresh(id)) edit.remove(id);
         edit.putString(suggestion.id, token).apply();
     }
 
-    static String title(BankSms row) {
-        if ("refund".equals(row.detail)) return "Refund detected";
-        if ("pol".equals(row.detail)) return "Possible transfer";
-        return "income".equals(row.kind) ? "Income detected" : "Expense detected";
+    static Notification buildNotification(Context context, BankSms row, long date, PendingIntent tap) {
+        Context localized = AppLanguage.localized(context);
+        String details = details(row, localized.getResources().getConfiguration().getLocales().get(0));
+        Notification redacted = new Notification.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_transaction).setContentTitle("Spendly")
+            .setContentText(localized.getString(R.string.redacted)).build();
+        return new Notification.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_transaction)
+            .setColor("income".equals(row.kind) ? 0xff00795d : 0xff3669c9)
+            .setContentTitle(localized.getString(title(row)))
+            .setContentText(details)
+            .setStyle(new Notification.BigTextStyle().bigText(details))
+            .addAction(new Notification.Action.Builder(null, localized.getString(R.string.review_save), tap).build())
+            .setWhen(date).setShowWhen(true)
+            .setContentIntent(tap).setAutoCancel(true).setTimeoutAfter(EXPIRY)
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(redacted)
+            .build();
+    }
+
+    static int title(BankSms row) {
+        if ("refund".equals(row.detail)) return R.string.refund_detected;
+        if ("pol".equals(row.detail)) return R.string.possible_transfer;
+        return "income".equals(row.kind) ? R.string.income_detected : R.string.expense_detected;
+    }
+
+    static String details(BankSms row, Locale locale) {
+        boolean fa = locale.getLanguage().equals("fa");
+        // BankSms already converted rials and included any round-up in the debit.
+        String amount = NumberFormat.getNumberInstance(locale).format(row.amount) + (fa ? " تومان" : " T");
+        if ("pol".equals(row.detail)) amount = ("income".equals(row.kind) ? "+" : "−") + amount;
+        String card = row.cardLabel(fa);
+        String text = card.isEmpty() ? amount : amount + " · " + card;
+        return row.assumedRial ? "≈" + text + (fa ? " · واحد پول را بررسی کنید" : " · Check currency") : text;
     }
 }

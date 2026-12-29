@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { CurrencyInput } from "@/components/CurrencyInput";
@@ -29,6 +30,7 @@ export function TransferForm({
   onAmountChange,
   onTransfer,
 }: TransferFormProps) {
+  const { t } = useI18n();
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -37,9 +39,9 @@ export function TransferForm({
       className="rounded-xl border border-border-subtle bg-surface-app p-4 mb-4"
     >
       <div className="mb-4">
-        <h2 className="text-lg font-semibold text-ink-primary">Transfer Funds</h2>
+        <h2 className="text-lg font-semibold text-ink-primary">{t("Transfer Funds")}</h2>
         <p className="text-sm text-ink-secondary">
-          Move money between your cards
+          {t("Move money between your cards")}
         </p>
       </div>
       <div className="space-y-3">
@@ -49,7 +51,7 @@ export function TransferForm({
             onChange={(e) => onFromCardChange(e.target.value)}
             className="flex-1 px-3 py-2 border border-border-default rounded-md focus:outline-none focus:shadow-focus-field text-ink-primary bg-surface-field min-h-[44px]"
           >
-            <option value="" className="bg-surface-raised text-ink-primary">From Card</option>
+            <option value="" className="bg-surface-raised text-ink-primary">{t("From Card")}</option>
             {cards.map((card) => (
               <option key={card.cardId} value={card.cardId} className="bg-surface-raised text-ink-primary">
                 {card.cardName}
@@ -62,7 +64,7 @@ export function TransferForm({
             onChange={(e) => onToCardChange(e.target.value)}
             className="flex-1 px-3 py-2 border border-border-default rounded-md focus:outline-none focus:shadow-focus-field text-ink-primary bg-surface-field min-h-[44px]"
           >
-            <option value="" className="bg-surface-raised text-ink-primary">To Card</option>
+            <option value="" className="bg-surface-raised text-ink-primary">{t("To Card")}</option>
             {cards.map((card) => (
               <option key={card.cardId} value={card.cardId} className="bg-surface-raised text-ink-primary">
                 {card.cardName}
@@ -73,7 +75,7 @@ export function TransferForm({
         <CurrencyInput
           value={amount}
           onChangeValue={(val) => onAmountChange(val)}
-          placeholder="Amount"
+          placeholder={t("Amount")}
         />
         <Button
           onClick={onTransfer}
@@ -81,9 +83,9 @@ export function TransferForm({
           disabled={!fromCard || !toCard || !amount || isTransferring}
           loading={isTransferring}
           className="w-full"
-          title="Transfer funds"
+          title={t("Transfer funds")}
         >
-          Transfer
+          {t("Transfer")}
         </Button>
       </div>
     </motion.div>

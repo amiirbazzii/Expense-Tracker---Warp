@@ -1,10 +1,10 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Loan } from "../types";
 import { useSettings } from "@/contexts/SettingsContext";
-import { formatCurrency } from "@/lib/formatters";
 import {
   Landmark,
   CalendarIcon,
@@ -27,6 +27,7 @@ export function LoanCard({
   onViewDetails,
   onDelete,
 }: LoanCardProps) {
+  const { digits, formatCurrency, t } = useI18n();
   const { settings } = useSettings();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -36,13 +37,9 @@ export function LoanCard({
       : 0;
   const remaining = loan.totalInstallments - loan.paidInstallments;
 
-  const formattedTotal = settings
-    ? formatCurrency(loan.totalAmount, settings.currency)
-    : `$${loan.totalAmount.toLocaleString()}`;
+  const formattedTotal = formatCurrency(loan.totalAmount, settings?.currency ?? "USD");
 
-  const formattedInstallment = settings
-    ? formatCurrency(loan.installmentAmount, settings.currency)
-    : `$${loan.installmentAmount.toLocaleString()}`;
+  const formattedInstallment = formatCurrency(loan.installmentAmount, settings?.currency ?? "USD");
 
   const allPaid = loan.paidInstallments >= loan.totalInstallments;
   const payDisabled =
@@ -71,7 +68,7 @@ export function LoanCard({
       whileTap={{ scale: 0.98 }}
       onClick={() => setIsMenuOpen((prev) => !prev)}
       // استایل کلی کارت: پس‌زمینه، گوشه‌ها، پدینگ
-      className={`relative w-full text-left rounded-xl border border-border-subtle pt-4 transition-all cursor-pointer ${
+      className={`relative w-full text-start rounded-xl border border-border-subtle pt-4 transition-all cursor-pointer ${
         isMenuOpen ? "z-30" : "z-0"
       } ${
         loan.isInstallmentPaid
@@ -91,14 +88,14 @@ export function LoanCard({
           </h3>
           {/* لیبل 'Paid' فقط زمانی نمایش داده می‌شود که قسط پرداخت شده باشد */}
           {loan.isInstallmentPaid && (
-            <span className="text-xs font-medium text-ink-success">| Paid</span>
+            <span className="text-xs font-medium text-ink-success">| {t("Paid")}</span>
           )}
         </div>
         <div className="flex items-baseline gap-1">
           <span className="text-base font-medium text-ink-primary">
             {formattedInstallment}
           </span>
-          <span className="text-xs font-normal text-ink-tertiary">/mo</span>
+          <span className="text-xs font-normal text-ink-tertiary">{t("/mo")}</span>
         </div>
       </div>
 
@@ -111,7 +108,7 @@ export function LoanCard({
         <div className="flex items-center gap-1">
           <CalendarIcon size={16} className="text-ink-tertiary" />
           <span className="text-sm font-light">
-            Day {loan.monthlyPaymentDay}
+            {t("Day")} {digits(loan.monthlyPaymentDay)}
           </span>
         </div>
       </div>
@@ -137,9 +134,9 @@ export function LoanCard({
           ))}
         </div>
         {/* نمایش تعداد اقساط پرداخت شده و کل اقساط */}
-        <div className="text-xs font-medium">
-          <span className="text-ink-success">{loan.paidInstallments}</span>
-          <span className="text-ink-tertiary">/{loan.totalInstallments}</span>
+        <div dir="ltr" className="text-xs font-medium">
+          <span className="text-ink-success">{digits(loan.paidInstallments)}</span>
+          <span className="text-ink-tertiary">/{digits(loan.totalInstallments)}</span>
         </div>
       </div>
 
@@ -154,20 +151,20 @@ export function LoanCard({
               setIsMenuOpen(false);
             }
           }}
-          className={`flex items-center w-full px-4 py-2 text-sm text-left ${
+          className={`flex items-center w-full px-4 py-2 text-sm text-start ${
             payDisabled
               ? "text-ink-disabled bg-surface-sunken cursor-not-allowed"
               : "text-ink-primary hover:bg-surface-hover"
           }`}
         >
-          <CreditCard size={14} className="mr-2" />
+          <CreditCard size={14} className="me-2" />
           {allPaid
-            ? "All installments paid"
+            ? t("All installments paid")
             : payEarlierMonths
-              ? "Pay earlier months first"
+              ? t("Pay earlier months first")
               : loan.isInstallmentPaid
-              ? "This month already paid"
-              : "Pay Installment"}
+              ? t("This month already paid")
+              : t("Pay Installment")}
         </button>
 
         <button
@@ -177,10 +174,10 @@ export function LoanCard({
             onViewDetails(loan);
             setIsMenuOpen(false);
           }}
-          className="flex items-center w-full px-4 py-2 text-sm text-ink-primary hover:bg-surface-hover text-left"
+          className="flex items-center w-full px-4 py-2 text-sm text-ink-primary hover:bg-surface-hover text-start"
         >
-          <Eye size={14} className="mr-2" />
-          View Details
+          <Eye size={14} className="me-2" />
+          {t("View Details")}
         </button>
 
         <button
@@ -190,10 +187,10 @@ export function LoanCard({
             onDelete(loan);
             setIsMenuOpen(false);
           }}
-          className="flex items-center w-full px-4 py-2 text-sm text-danger hover:bg-danger-subtle text-left"
+          className="flex items-center w-full px-4 py-2 text-sm text-danger hover:bg-danger-subtle text-start"
         >
-          <Trash2 size={14} className="mr-2" />
-          Delete Loan
+          <Trash2 size={14} className="me-2" />
+          {t("Delete Loan")}
         </button>
       </DropdownMenu>
     </motion.div>

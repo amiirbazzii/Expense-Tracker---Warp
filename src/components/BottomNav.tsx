@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { usePathname } from "next/navigation";
 import { appLink } from "@/lib/appNavigation";
 import { motion } from "framer-motion";
@@ -24,11 +25,12 @@ const navItems = [
   {
     href: "/settings",
     icon: Settings,
-    label: "Setting",
+    label: "Settings",
   },
 ] as const;
 
 export function BottomNav() {
+  const { t } = useI18n();
   const pathname = usePathname();
 
   return (
@@ -50,7 +52,7 @@ export function BottomNav() {
             >
               <Icon size={24} className={isActive ? "stroke-[2.5px]" : "stroke-[2px]"} />
               <span className={`text-xs mt-1 ${isActive ? "font-semibold text-ink-primary" : "font-normal text-ink-tertiary"
-                }`}>{item.label}</span>
+                }`}>{t(item.label)}</span>
             </motion.a>
           );
         })}

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { BankSuggestions } from "@/components/add/BankSuggestions";
 import { BankMessageSettings } from "@/components/settings/BankMessageSettings";
-import { findTransfers, matchCard, readInbox, suggestCategories } from "@/components/add/bankInbox";
+import { bankLabel, findTransfers, matchCard, readInbox, suggestCategories } from "@/components/add/bankInbox";
 import { recordCardTransfer } from "@/hooks/useCardTransfer";
 import { localDataStore } from "@/lib/store";
 
@@ -409,11 +409,13 @@ it.each([
 
 it("keeps the web and native bank lists compatible, leaving unknown banks unassigned", () => {
   const directory = readFileSync("android/app/src/main/java/dev/spendly/app/BankDirectory.java", "utf8");
-  const keys = [...directory.matchAll(/^    ([A-Z]+)(?:\(|;)/gm)].map(match => match[1].toLowerCase());
-  expect(keys).toContain("other");
-  keys.forEach(bank => {
+  const entries = [...directory.matchAll(/^    ([A-Z]+)(?:\("([^"]+)"|;)/gm)];
+  expect(entries.some(([, key]) => key === "OTHER")).toBe(true);
+  entries.forEach(([, key, displayName]) => {
+    const bank = key.toLowerCase();
     const result = readInbox(JSON.stringify({ user: "u1", status: "ready", rows: [{ ...blu, bank }] }), "u1");
     expect(result?.rows[0].bank).toBe(bank);
+    expect(bankLabel(result!.rows[0])).toBe(`${displayName ?? "Other bank"} • ${blu.last4}`);
   });
   expect(matchCard({ ...blu, bank: "other" }, props.activeCards)).toBe("");
 });

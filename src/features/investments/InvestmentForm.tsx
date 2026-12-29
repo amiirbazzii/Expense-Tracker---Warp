@@ -1,10 +1,10 @@
+import { useI18n } from "@/i18n/useI18n";
 import { Input } from "@/components/Input";
 import { CurrencyInput } from "@/components/CurrencyInput";
 import { Pencil, Trash2, X } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/Button";
 import { BottomSheet } from "@/components/BottomSheet";
-import { formatCurrency } from "@/lib/formatters";
 import { localDataStore } from "@/lib/store";
 import { appearance, selectedIcon, categories, iconChoices } from "./CategoryMap";
 import {
@@ -34,6 +34,7 @@ export function InvestmentForm({
   items: Valuation[];
   close: () => void;
 }) {
+  const { errorText, t } = useI18n();
   const [removing, setRemoving] = useState(false);
   const [category, setCategory] = useState(initial);
   const [icon, setIcon] = useState(() => selectedIcon(initial, current?.icon).id);
@@ -56,17 +57,17 @@ export function InvestmentForm({
       holdings: removing ? [] : (current?.holdings ?? []),
     };
     if (!removing && duplicate(category))
-      return setError("Already in your portfolio. Open the category to update it.");
-    if (!removing && value === 0) return setError("Enter a positive total.");
+      return setError(t("Already in your portfolio. Open the category to update it."));
+    if (!removing && value === 0) return setError(t("Enter a positive total."));
     const message = valuationError(entry);
-    if (message) return setError(message);
+    if (message) return setError(errorText(message));
     setSaving(true);
     try {
       await localDataStore.recordInvestment(entry);
       if (removing) onRemoved?.();
       close();
     } catch {
-      setError("Could not save this update. Try again.");
+      setError(t("Could not save this update. Try again."));
       setSaving(false);
     }
   }
@@ -80,8 +81,8 @@ export function InvestmentForm({
         !removing && (
           <button
             type="button"
-            aria-label="Remove category"
-            title="Remove category"
+            aria-label={t("Remove category")}
+            title={t("Remove category")}
             disabled={saving}
             className="grid size-11 place-items-center rounded-full text-danger-text hover:bg-surface-sunken"
             onClick={() => {
@@ -93,13 +94,12 @@ export function InvestmentForm({
           </button>
         )
       }
-      title={removing ? "Remove asset?" : current ? "Edit asset" : "Add asset"}
+      title={removing ? t("Remove asset?") : current ? t("Edit asset") : t("Add asset")}
     >
       <form onSubmit={handleSubmit} onChange={() => setError("")} className="space-y-4">
         {removing ? (
           <p className="text-sm text-ink-secondary">
-            Remove {current?.category} and its holdings from the current portfolio? Previous values will
-            stay in your history.
+            {t("Remove {name} and its holdings from the current portfolio? Previous values will stay in your history.", { name: current?.category ?? "" })}
           </p>
         ) : (
           <>
@@ -107,10 +107,10 @@ export function InvestmentForm({
               <div className="flex items-end gap-3">
                 <IconPicker category={category} icon={icon} onSelect={setIcon} />
                 <label className={label + " min-w-0 flex-1"}>
-                  Category
+                  {t("Category")}
                   <Input
                     className="mt-2 text-base"
-                    placeholder="Enter category"
+                    placeholder={t("Enter category")}
                     maxLength={48}
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
@@ -119,29 +119,29 @@ export function InvestmentForm({
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {categories
-                  .filter((name) => !duplicate(name))
+                  .filter((name) => !duplicate(t(name)))
                   .map((name) => (
                     <button
                       type="button"
                       key={name}
                       onClick={() => {
-                        setCategory(name);
+                        setCategory(t(name));
                         if (!current) setIcon(selectedIcon(name).id);
                         setError("");
                       }}
-                      aria-pressed={category === name}
+                      aria-pressed={category === t(name)}
                       className="rounded-full bg-surface-sunken px-3 py-2 text-xs aria-pressed:bg-accent aria-pressed:text-accent-foreground"
                     >
-                      {name}
+                      {t(name)}
                     </button>
                   ))}
               </div>
             </div>
             <label className={label}>
-              Total value
+              {t("Total value")}
               <CurrencyInput
                 className="mt-2 text-base"
-                aria-label="Total value"
+                aria-label={t("Total value")}
                 value={amount}
                 currencySymbol={currency}
                 onChangeValue={setAmount}
@@ -161,7 +161,7 @@ export function InvestmentForm({
           size="medium"
           variant={removing ? "danger" : "default"}
         >
-          {removing ? "Confirm removal" : current ? "Save update" : "Add to portfolio"}
+          {removing ? t("Confirm removal") : current ? t("Save update") : t("Add to portfolio")}
         </Button>
         {removing && (
           <button
@@ -173,7 +173,7 @@ export function InvestmentForm({
               setRemoving(false);
             }}
           >
-            Cancel
+            {t("Cancel")}
           </button>
         )}
       </form>
@@ -190,6 +190,7 @@ export function HoldingForm({
   index: number;
   close: () => void;
 }) {
+  const { errorText, formatCurrency, t } = useI18n();
   const previous = current.holdings[index];
   const [name, setName] = useState(previous?.name ?? "");
   const [amount, setAmount] = useState(String(previous?.value ?? ""));
@@ -201,7 +202,7 @@ export function HoldingForm({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (saving) return;
-    if (!removing && !amount.trim()) return setError("Enter the holding value.");
+    if (!removing && !amount.trim()) return setError(t("Enter the holding value."));
     const holdings = [...current.holdings];
     if (removing) holdings.splice(index, 1);
     else holdings[index] = holding;
@@ -214,13 +215,13 @@ export function HoldingForm({
       value,
     };
     const message = valuationError(entry);
-    if (message) return setError(message);
+    if (message) return setError(errorText(message));
     setSaving(true);
     try {
       await localDataStore.recordInvestment(entry);
       close();
     } catch {
-      setError("Could not save this holding. Try again.");
+      setError(t("Could not save this holding. Try again."));
       setSaving(false);
     }
   }
@@ -228,38 +229,37 @@ export function HoldingForm({
     <BottomSheet
       open
       onClose={() => !saving && close()}
-      title={removing ? "Remove holding?" : previous ? "Edit holding" : "Add holding"}
+      title={removing ? t("Remove holding?") : previous ? t("Edit holding") : t("Add holding")}
     >
       <form onSubmit={submit} onChange={() => setError("")} className="space-y-4">
         {removing ? (
           <p className="text-sm">
-            Remove {previous.name} from the breakdown? The total value of {current.category} will stay
-            the same.
+            {t("Remove {name} from the breakdown? The total value of {category} will stay the same.", { name: previous.name, category: current.category })}
           </p>
         ) : (
           <>
             <label className={label}>
-              Holding name
+              {t("Holding name")}
               <Input
                 className="mt-2 text-base"
                 value={name}
                 maxLength={48}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Bitcoin"
+                placeholder={t("e.g. Bitcoin")}
               />
             </label>
             <label className={label}>
-              Holding value
+              {t("Holding value")}
               <CurrencyInput
                 className="mt-2 text-base"
-                aria-label="Holding value"
+                aria-label={t("Holding value")}
                 value={amount}
                 currencySymbol={current.currency}
                 onChangeValue={setAmount}
               />
             </label>
             <p className="rounded-xl bg-surface-sunken p-3 text-sm">
-              {current.category} total ·{" "}
+              {current.category}  {t("total ·")}{" "}
               {Number.isFinite(value) ? formatCurrency(value, current.currency) : "—"}
             </p>
           </>
@@ -276,7 +276,7 @@ export function HoldingForm({
           variant={removing ? "danger" : "default"}
           type="submit"
         >
-          {removing ? "Confirm removal" : previous ? "Save update" : "Save holding"}
+          {removing ? t("Confirm removal") : previous ? t("Save update") : t("Save holding")}
         </Button>
         {previous && (
           <button
@@ -288,7 +288,7 @@ export function HoldingForm({
               setError("");
             }}
           >
-            {removing ? "Cancel" : "Remove holding"}
+            {removing ? t("Cancel") : t("Remove holding")}
           </button>
         )}
       </form>
@@ -305,13 +305,14 @@ function IconPicker({
   icon: string;
   onSelect: (id: string) => void;
 }) {
+  const { t } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
   const { Icon: Preview, color } = appearance(category, icon);
   return (
     <>
       <button
         type="button"
-        aria-label="Edit category icon"
+        aria-label={t("Edit category icon")}
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
         className="relative grid size-14 shrink-0 place-items-center rounded-field text-[#18222b]"
@@ -324,7 +325,7 @@ function IconPicker({
       </button>
       <dialog
         ref={dialog}
-        aria-label="Category icon"
+        aria-label={t("Category icon")}
         onKeyDown={(event) => {
           if (event.key === "Escape") event.stopPropagation();
         }}
@@ -335,10 +336,10 @@ function IconPicker({
       >
         <div className="p-4">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="font-semibold">Category icon</h3>
+            <h3 className="font-semibold">{t("Category icon")}</h3>
             <button
               type="button"
-              aria-label="Close icon picker"
+              aria-label={t("Close icon picker")}
               className="grid size-11 place-items-center rounded-full hover:bg-surface-hover"
               onClick={() => dialog.current?.close()}
             >
@@ -350,8 +351,8 @@ function IconPicker({
               <button
                 key={id}
                 type="button"
-                aria-label={name + " icon"}
-                title={name}
+                aria-label={t("{name} icon", { name: t(name) })}
+                title={t(name)}
                 aria-pressed={icon === id}
                 onClick={() => {
                   onSelect(id);

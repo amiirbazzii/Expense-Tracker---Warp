@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import React, { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { BottomNav } from "@/components/BottomNav";
@@ -28,6 +29,7 @@ import {
 } from "@/features/loans/schedule";
 
 export default function LoansPage() {
+  const { errorText, t } = useI18n();
   const { settings } = useSettings();
   const { date: currentDate, monthName, year: displayYear, goToNextMonth, goToPreviousMonth } =
     useCalendarMonth(settings?.calendar ?? "gregorian");
@@ -115,15 +117,15 @@ export default function LoansPage() {
   };
 
   const handleDeleteLoan = async (loan: Loan) => {
-    if (confirm(`Are you sure you want to delete "${loan.name}"?`)) {
+    if (confirm(t('Are you sure you want to delete "{name}"?', { name: loan.name }))) {
       try {
         // useLoanData writes locally and enqueues the Convex mutation; doing
         // the local delete here as well produced a second, unroutable queue
         // entry and a duplicate delete upstream.
         await deleteLoan(loan._id);
-        toast.success("Loan deleted successfully!");
+        toast.success(t("Loan deleted successfully!"));
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to delete loan.");
+        toast.error(errorText(err instanceof Error ? err.message : undefined, t("Failed to delete loan.")));
       }
     }
   };
@@ -141,10 +143,10 @@ export default function LoansPage() {
   }) => {
     if (editingLoan) {
       await updateLoan(editingLoan._id, data);
-      toast.success("Loan updated successfully!");
+      toast.success(t("Loan updated successfully!"));
     } else {
       await createLoan(data);
-      toast.success("Loan created successfully!");
+      toast.success(t("Loan created successfully!"));
     }
     setShowForm(false);
     setEditingLoan(null);
@@ -171,8 +173,8 @@ export default function LoansPage() {
                   setShowForm(true);
                 }}
               >
-                Add Loan
-            </Button>
+                {t("Add Loan")}
+              </Button>
             ) : null
           }
         />
@@ -194,7 +196,7 @@ export default function LoansPage() {
               year={displayYear}
               onPreviousMonth={handlePreviousMonth}
               onNextMonth={handleNextMonth}
-              subtitle="Loan Installments"
+              subtitle={t("Loan Installments")}
               isMainTitle={false}
               isLoading={isLoading}
             />
@@ -214,7 +216,7 @@ export default function LoansPage() {
                   ))
                 ) : (
                   <div className="text-center py-8 text-ink-secondary">
-                    <p className="text-sm">No installments due this month</p>
+                    <p className="text-sm">{t("No installments due this month")}</p>
                   </div>
                 )}
               </div>
@@ -233,12 +235,12 @@ export default function LoansPage() {
                   <div className="flex items-center justify-center w-10 h-10 rounded-full bg-accent/10 text-accent">
                     <Plus size={20} />
                   </div>
-                  <div className="text-left">
+                  <div className="text-start">
                     <p className="text-sm font-semibold text-ink-primary">
-                      Add your first loan
+                      {t("Add your first loan")}
                     </p>
                     <p className="text-xs text-ink-secondary mt-0.5">
-                      Track installments easily
+                      {t("Track installments easily")}
                     </p>
                   </div>
                 </div>

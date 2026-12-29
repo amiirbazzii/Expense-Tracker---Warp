@@ -24,7 +24,7 @@ export function ExportButton({
       onClick={onClick}
       disabled={disabled}
       type="button"
-      className="w-full flex items-center justify-between px-4 py-3 hover:bg-surface-hover/40 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed text-left cursor-pointer"
+      className="w-full flex items-center justify-between px-4 py-3 hover:bg-surface-hover/40 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed text-start cursor-pointer"
     >
       <div className="flex items-center space-x-3">
         <Icon className="text-ink-secondary shrink-0" size={24} />

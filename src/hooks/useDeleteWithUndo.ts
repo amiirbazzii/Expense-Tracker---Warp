@@ -1,3 +1,4 @@
+import { useI18n } from "@/i18n/useI18n";
 import { useState, useCallback } from "react";
 import { RefundError } from "@/lib/refunds";
 import { toast } from "sonner";
@@ -6,6 +7,7 @@ export function useDeleteWithUndo<T extends { _id: string }>(
   deleteFn: (id: string) => Promise<boolean>,
   label: string,
 ) {
+  const { errorText, t } = useI18n();
   const [pendingDeletions, setPendingDeletions] = useState<string[]>([]);
 
   const deleteWithUndo = useCallback(
@@ -21,14 +23,14 @@ export function useDeleteWithUndo<T extends { _id: string }>(
         try {
           await deleteFn(id);
         } catch (error) {
-          toast.error(error instanceof RefundError ? error.message : `Failed to delete ${label.toLowerCase()}.`);
+          toast.error(error instanceof RefundError ? errorText(error.message) : t("Failed to delete {label}.", { label: label.toLowerCase() }));
           setPendingDeletions((prev) => prev.filter((p) => p !== id));
         }
       };
 
-      const toastId = toast.success(`${label} deleted`, {
+      const toastId = toast.success(t("{label} deleted", { label }), {
         action: {
-          label: "Undo",
+          label: t("Undo"),
           onClick: () => {
             if (settled) return;
             settled = true;
@@ -41,7 +43,7 @@ export function useDeleteWithUndo<T extends { _id: string }>(
         duration: 5000,
       });
     },
-    [deleteFn, label],
+    [deleteFn, label, t, errorText],
   );
 
   const filterPending = useCallback(

@@ -39,6 +39,7 @@ export function usePopoverPosition({
         ? below
         : above >= margin ? above : Math.max(margin, (viewportHeight - popoverHeight) / 2);
 
+      const start = document.documentElement.dir === "rtl" ? triggerRect.right - width : triggerRect.left;
       setPopoverStyle({
         position: "fixed",
         zIndex: 50,
@@ -46,7 +47,7 @@ export function usePopoverPosition({
         maxHeight,
         overflowY: "auto",
         overscrollBehavior: "contain",
-        left: Math.max(margin, Math.min(triggerRect.left, viewportWidth - width - margin)),
+        left: Math.max(margin, Math.min(start, viewportWidth - width - margin)),
         top,
       });
     };

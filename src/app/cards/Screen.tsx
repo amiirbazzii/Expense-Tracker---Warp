@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSettings } from "@/contexts/SettingsContext";
@@ -13,6 +14,7 @@ import { CardList } from "@/components/cards/CardList";
 import { ArchivedCardsSection } from "@/components/cards/ArchivedCardsSection";
 
 export default function CardsPage() {
+  const { t } = useI18n();
   const { token } = useAuth();
   const { settings } = useSettings();
   const { cards: cardBalances, expenses, income } = useLocalData();
@@ -50,7 +52,7 @@ export default function CardsPage() {
 
   return (
     <div className="min-h-screen bg-surface-page">
-      <AppHeader title="Manage Cards" />
+      <AppHeader title={t("Manage Cards")} />
 
       <div className="max-w-md mx-auto p-4 pt-[92px] pb-20">
         <AddCardForm onAddCard={addCard} isSubmitting={isSubmitting} />
@@ -72,7 +74,7 @@ export default function CardsPage() {
         <div className="rounded-xl border border-border-subtle bg-surface-app p-4 mb-4">
           <div className="mb-4">
             <h2 className="text-lg font-semibold text-ink-primary">
-              Your Cards ({activeCards.length || 0})
+              {t("Your Cards ({count})", { count: activeCards.length })}
             </h2>
           </div>
 

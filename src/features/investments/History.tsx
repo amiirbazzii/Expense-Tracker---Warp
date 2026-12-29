@@ -1,6 +1,6 @@
+import { useI18n } from "@/i18n/useI18n";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { formatCurrency, formatDate } from "@/lib/formatters";
 import { appearance, percent } from "./CategoryMap";
 import { assetKey, type Currency, type Portfolio } from "./model";
 import type { Calendar } from "@/contexts/SettingsContext";
@@ -14,6 +14,7 @@ export function History({
   currency: Currency;
   calendar: Calendar;
 }) {
+  const { formatCurrency, formatDate, formatTime, t } = useI18n();
   const [selected, setSelected] = useState<number | null>(null);
   const last = history.length - 1;
   const index = selected ?? last;
@@ -24,9 +25,9 @@ export function History({
   if (!last)
     return (
       <section className={card}>
-        <h2 className="font-semibold">Value history</h2>
+        <h2 className="font-semibold">{t("Value history")}</h2>
         <p className="text-sm text-ink-secondary">
-          Your first value is saved. Record another update to see how your portfolio changes.
+          {t("Your first value is saved. Record another update to see how your portfolio changes.")}
         </p>
       </section>
     );
@@ -50,10 +51,10 @@ export function History({
   return (
     <>
       <section className={card}>
-        <h2 className="font-semibold">Value history</h2>
+        <h2 className="font-semibold">{t("Value history")}</h2>
         <div className="flex items-center justify-between gap-2">
           <button
-            aria-label="Previous update"
+            aria-label={t("Previous update")}
             className="p-2 disabled:opacity-30"
             onClick={() => setSelected(index - 1)}
             disabled={!index}
@@ -64,14 +65,11 @@ export function History({
             <p className="break-words text-lg font-semibold">{money(total)}</p>
             <p className="text-xs text-ink-secondary">
               {date(index)} ·{" "}
-              {new Date(entry.recordedAt).toLocaleTimeString("en-GB", {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
+              {formatTime(entry.recordedAt)}
             </p>
           </div>
           <button
-            aria-label="Next update"
+            aria-label={t("Next update")}
             className="p-2 disabled:opacity-30"
             onClick={() => setSelected(index + 1)}
             disabled={index === last}
@@ -114,8 +112,8 @@ export function History({
             />
           </svg>
           <input
-            type="range"
-            aria-label="Portfolio update"
+            dir="ltr" type="range"
+            aria-label={t("Portfolio update")}
             min={0}
             max={last}
             value={index}
@@ -130,7 +128,7 @@ export function History({
         </div>
       </section>
       <section className={card}>
-        <h2 className="font-semibold">Allocation history</h2>
+        <h2 className="font-semibold">{t("Allocation history")}</h2>
 
         <AllocationLegend names={bars.flatMap((b) => b.segments.map((s) => s.name))} />
         {bars.reverse().map(({ i, segments }) => (
@@ -163,20 +161,21 @@ export function AllocationRow({
   date: string;
   segments: { name: string; share: number }[];
 }) {
+  const { digits, t } = useI18n();
   return (
     <div className="flex items-center gap-3">
       <span className="w-20 shrink-0 text-xs tabular-nums">{date}</span>
       <div className="flex h-6 flex-1 overflow-hidden rounded-lg bg-surface-sunken">
-        {!segments.length && <span className="m-auto text-xs text-ink-secondary">Empty</span>}
+        {!segments.length && <span className="m-auto text-xs text-ink-secondary">{t("Empty")}</span>}
         {segments.map(({ name, share }, index) => (
           <span
             key={index}
             style={{ width: share * 100 + "%", background: appearance(name).color }}
             className="grid place-items-center overflow-hidden text-xs font-medium text-[#18222b]"
-            title={name + " · " + percent(share)}
+            title={name + " · " + digits(percent(share))}
           >
             <span className="sr-only">{name}</span>
-            <span className={share < 0.23 ? "sr-only" : ""}>{percent(share)}</span>
+            <span className={share < 0.23 ? "sr-only" : ""}>{digits(percent(share))}</span>
           </span>
         ))}
       </div>

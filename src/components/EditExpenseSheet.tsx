@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useMemo } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ExpenseFormFields } from "@/components/expenses/ExpenseFormFields";
@@ -17,8 +18,9 @@ interface EditExpenseSheetProps {
 }
 
 export function EditExpenseSheet({ expenseId, open, onClose, onSuccess }: EditExpenseSheetProps) {
+  const { t } = useI18n();
   return (
-    <BottomSheet open={open} onClose={onClose} title="Edit Expense">
+    <BottomSheet open={open} onClose={onClose} title={t("Edit Expense")}>
       {expenseId && (
         <ExpenseEditor
           key={expenseId}
@@ -34,6 +36,7 @@ export function EditExpenseSheet({ expenseId, open, onClose, onSuccess }: EditEx
 }
 
 function ExpenseEditor({ id, onSaved }: { id: string; onSaved: () => void }) {
+  const { t } = useI18n();
   const { expenses, categories, forValues, cards } = useLocalData();
   const record = expenses.find((row) => row._id === id);
   const cardOptions = useMemo(() => cards.map(card => ({ _id: card.cardId, name: card.cardName })), [cards]);
@@ -60,9 +63,9 @@ function ExpenseEditor({ id, onSaved }: { id: string; onSaved: () => void }) {
   const handleCreateCategory = async (name: string): Promise<void> => {
     try {
       await localDataStore.addCategory(name);
-      toast.success(`The category "${name}" has been created.`);
+      toast.success(t('The category "{name}" has been created.', { name }));
     } catch (error) {
-      toast.error("There was an error creating the category.");
+      toast.error(t("There was an error creating the category."));
       console.error(error);
     }
   };
@@ -70,9 +73,9 @@ function ExpenseEditor({ id, onSaved }: { id: string; onSaved: () => void }) {
   const handleCreateForValue = async (value: string): Promise<void> => {
     try {
       await localDataStore.addForValue(value);
-      toast.success(`The value "${value}" has been created.`);
+      toast.success(t('The value "{value}" has been created.', { value }));
     } catch (error) {
-      toast.error("There was an error creating the value.");
+      toast.error(t("There was an error creating the value."));
       console.error(error);
     }
   };
@@ -90,7 +93,7 @@ function ExpenseEditor({ id, onSaved }: { id: string; onSaved: () => void }) {
       createCategory={handleCreateCategory}
       forSuggestions={fetchForSuggestions}
       createForValue={handleCreateForValue}
-      submitLabel={refund ? "Update Refund" : "Update Expense"}
+      submitLabel={refund ? t("Update Refund") : t("Update Expense")}
     />
   );
 }

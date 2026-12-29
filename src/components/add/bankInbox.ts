@@ -91,9 +91,10 @@ export function readInbox(data: string, user: string): BankInbox | null {
   }
 }
 
-export function bankLabel(row: BankRow) {
+export function bankLabel(row: BankRow, language: "en" | "fa" = "en") {
   if (row.detail === "refund" && row.bank === "other") return row.title;
-  return banks[row.bank][0] + (row.last4 ? " • " + row.last4 : "");
+  const name = language === "fa" ? banks[row.bank][1] ?? "بانک دیگر" : banks[row.bank][0];
+  return name + (row.last4 ? " • " + row.last4 : "");
 }
 
 function normalize(text: string) {

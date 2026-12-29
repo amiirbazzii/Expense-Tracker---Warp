@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import type { Calendar, Locale } from "react-date-object";
 import { Calendar as CalendarGrid, DateObject } from "react-multi-date-picker";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
@@ -65,6 +66,7 @@ export function DatePickerTrigger({
   fontClassName,
   onOpen,
 }: DatePickerTriggerProps) {
+  const { t } = useI18n();
   return (
     <div onClick={onOpen}>
       <InputContainer
@@ -72,7 +74,7 @@ export function DatePickerTrigger({
         rightAdornment={DROPDOWN_ICON}
       >
         <input
-          aria-label={label || "Date"}
+          aria-label={label || t("Date")}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
@@ -102,21 +104,17 @@ export function ViewModeTabs({
   activeViewMode,
   onViewModeChange,
 }: ViewModeTabsProps) {
-  const viewModeMap: Record<string, "day" | "month" | "year"> = {
-    [tabLabels[0]]: "day",
-    [tabLabels[1]]: "month",
-    [tabLabels[2]]: "year",
-  };
+  const modes = ["day", "month", "year"] as const;
 
   return (
     <div className={`flex ${fontClassName}`}>
-      {tabLabels.map((label) => {
-        const mode = viewModeMap[label];
+      {tabLabels.map((label, index) => {
+        const mode = modes[index];
         const isActive = mode === activeViewMode;
         return (
           <button
             type="button"
-            key={label}
+            key={mode}
             onClick={() => onViewModeChange(mode)}
             className={isActive ? TAB_ACTIVE : TAB_INACTIVE}
           >
@@ -141,15 +139,16 @@ export function NavigationHeader({
   onBack,
   onForward,
 }: NavigationHeaderProps) {
+  const { t } = useI18n();
   return (
     <div className="flex items-center justify-between px-4 py-2 select-none">
       <button
         type="button"
         onClick={onBack}
         className={NAV_BUTTON_CLASSES}
-        aria-label="Previous"
+        aria-label={t("Previous")}
       >
-        <ChevronRight size={18} className={NAV_ICON_CLASSES} />
+        <ChevronLeft size={18} className={NAV_ICON_CLASSES} />
       </button>
       <span className={`text-sm font-semibold text-ink-primary ${fontClassName}`}>
         {rangeText}
@@ -158,9 +157,9 @@ export function NavigationHeader({
         type="button"
         onClick={onForward}
         className={NAV_BUTTON_CLASSES}
-        aria-label="Next"
+        aria-label={t("Next")}
       >
-        <ChevronLeft size={18} className={NAV_ICON_CLASSES} />
+        <ChevronRight size={18} className={NAV_ICON_CLASSES} />
       </button>
     </div>
   );
@@ -282,6 +281,7 @@ export function YearGrid({
   tempDate,
   onYearSelect,
 }: YearGridProps) {
+  const { digits } = useI18n();
   const decadeStart = Math.floor(currentDate.year / 12) * 12;
   const todayYear = useMemo(
     () => new DateObject({ calendar: currentDate.calendar, locale: currentDate.locale }).year,
@@ -307,7 +307,7 @@ export function YearGrid({
             onClick={() => onYearSelect(year)}
             className={cellClass}
           >
-            {year}
+            {digits(year)}
           </button>
         );
       })}

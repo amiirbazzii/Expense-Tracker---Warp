@@ -1,8 +1,8 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { CreditCard, ChevronRight } from "lucide-react";
 import { useSettings } from "@/contexts/SettingsContext";
-import { formatCurrency } from "@/lib/formatters";
 import { navigate } from "@/lib/appNavigation";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
@@ -13,6 +13,7 @@ interface TotalBalanceCardProps {
 }
 
 export function TotalBalanceCard({ className }: TotalBalanceCardProps) {
+  const { digits, formatCurrency, t } = useI18n();
   const { settings } = useSettings();
   const { cards: cardBalances, isLoading } = useLocalData();
 
@@ -28,18 +29,18 @@ export function TotalBalanceCard({ className }: TotalBalanceCardProps) {
           <CreditCard size={32} />
         </div>
         <div className="flex flex-col items-start leading-tight">
-          <h2 className="text-sm font-light text-ink-primary">Total Balance</h2>
+          <h2 className="text-sm font-light text-ink-primary">{t("Total Balance")}</h2>
           <p className={`text-lg font-bold ${totalBalance !== undefined && totalBalance >= 0 ? 'text-ink-success' : 'text-danger-text'}`}>
             {totalBalance === undefined
               ? '—'
-              : (settings ? formatCurrency(totalBalance, settings.currency) : `$${totalBalance.toFixed(2)}`)}
+              : (formatCurrency(totalBalance, settings?.currency ?? "USD"))}
           </p>
         </div>
       </div>
 
       <div className="flex items-center gap-2">
         <Chip>
-          {`${cardsLabel} cards`}
+          {t("{count} cards", { count: digits(cardsLabel) })}
         </Chip>
         <ChevronRight className="text-ink-secondary" size={20} />
       </div>

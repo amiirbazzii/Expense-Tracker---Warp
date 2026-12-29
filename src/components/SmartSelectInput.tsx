@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -40,6 +41,7 @@ export const SmartSelectInput: React.FC<SmartSelectInputProps> = ({
   rightIcon,
   suggestOnFocus = false,
 }) => {
+  const { t } = useI18n();
   const [inputValue, setInputValue] = useState('');
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -215,7 +217,7 @@ export const SmartSelectInput: React.FC<SmartSelectInputProps> = ({
             <span key={`${name}-chip-${item}-${i}`} className="flex items-center gap-1.5 max-w-full bg-surface-hover text-ink-primary text-sm font-medium px-2 py-1 rounded-md">
               <span className="min-w-0 break-words">{item}</span>
               {(multiple || suggestOnFocus) && (
-                <button type="button" aria-label={`Remove ${item}`} onClick={() => handleRemove(item)} className="shrink-0 text-ink-tertiary hover:text-ink-primary">
+                <button type="button" aria-label={t("Remove {item}", { item })} onClick={() => handleRemove(item)} className="shrink-0 text-ink-tertiary hover:text-ink-primary">
                   <X size={14} />
                 </button>
               )}
@@ -249,13 +251,13 @@ export const SmartSelectInput: React.FC<SmartSelectInputProps> = ({
             exit={{ opacity: 0, y: -10 }}
             className="absolute top-full left-0 right-0 mt-1 bg-surface-raised border border-border-default rounded-lg shadow-raised z-20 max-h-60 overflow-y-auto"
           >
-            {isLoading && <div className="px-3 py-2 text-sm text-ink-secondary">Loading...</div>}
+            {isLoading && <div className="px-3 py-2 text-sm text-ink-secondary">{t("Loading...")}</div>}
             {!isLoading && suggestions.map((s, i) => (
               <button
                 key={`${name}-suggestion-${s}-${i}`}
                 type="button"
                 onClick={() => handleSelect(s)}
-                className={`w-full text-left px-3 py-2 text-sm ${activeIndex === i ? 'bg-surface-hover text-ink-primary' : 'text-ink-primary hover:bg-surface-hover'}`}
+                className={`w-full text-start px-3 py-2 text-sm ${activeIndex === i ? 'bg-surface-hover text-ink-primary' : 'text-ink-primary hover:bg-surface-hover'}`}
               >
                 {renderSuggestionHighlight(s)}
               </button>
@@ -264,10 +266,10 @@ export const SmartSelectInput: React.FC<SmartSelectInputProps> = ({
               <button
                 type="button"
                 onClick={handleCreateNew}
-                className={`w-full text-left px-3 py-2 text-sm flex items-center gap-2 ${activeIndex === suggestions.length ? 'bg-surface-hover text-ink-primary' : 'text-ink-primary hover:bg-surface-hover'}`}
+                className={`w-full text-start px-3 py-2 text-sm flex items-center gap-2 ${activeIndex === suggestions.length ? 'bg-surface-hover text-ink-primary' : 'text-ink-primary hover:bg-surface-hover'}`}
               >
                 <PlusCircle size={16} />
-                <span>Add &apos;<b>{inputValue}</b>&apos;</span>
+                <span>{t("Add '{item}'", { item: inputValue })}</span>
               </button>
             )}
           </motion.div>

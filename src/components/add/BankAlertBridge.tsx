@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -19,6 +20,7 @@ export function BankAlertBridge() {
 }
 
 function BankAlertSession({ id }: { id?: string }) {
+  const { t } = useI18n();
   const [queue, setQueue] = useState<Review[]>([]);
 
   useEffect(() => {
@@ -30,7 +32,7 @@ function BankAlertSession({ id }: { id?: string }) {
       if (!inbox || inbox.reviewId === undefined) return;
       const row = inbox.rows.find(item => item.id === inbox.reviewId);
       if (inbox.status !== "ready" || !row) {
-        toast(inbox.status === "ready" ? "This transaction is no longer pending." : "Couldn’t open this bank message.");
+        toast(inbox.status === "ready" ? t("This transaction is no longer pending.") : t("Couldn’t open this bank message."));
         return;
       }
       // The same row may already be open from the Add page's suggestions.
@@ -52,7 +54,7 @@ function BankAlertSession({ id }: { id?: string }) {
       window.removeEventListener("spendly:sms-ready", connect);
       port?.removeEventListener("message", receive);
     };
-  }, [id]);
+  }, [id, t]);
 
   const current = queue[0];
   if (!id || !current) return null;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { Suspense, useMemo, useCallback } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -16,6 +17,7 @@ import { localDataStore } from "@/lib/store";
 // route it is precached by the app-shell warm-up and works with no network.
 
 function EditExpenseContent() {
+  const { t } = useI18n();
   const id = useSearchParams().get("id") ?? undefined;
   const { expenses, categories, forValues, cards: localCards } = useLocalData();
 
@@ -54,13 +56,13 @@ function EditExpenseContent() {
 
   const createCategory = useCallback(async (name: string) => {
     await localDataStore.addCategory(name);
-    toast.success(`The category "${name}" has been created.`);
-  }, []);
+    toast.success(t('The category "{name}" has been created.', { name }));
+  }, [t]);
 
   const createForValue = useCallback(async (value: string) => {
     await localDataStore.addForValue(value);
-    toast.success(`The value "${value}" has been created for the 'For' field.`);
-  }, []);
+    toast.success(t(`The value "{value}" has been created for the 'For' field.`, { value }));
+  }, [t]);
 
   const { form, setField, handleDateChange, handleSubmit, isSubmitting, refund, link } =
     useExpenseForm({
@@ -70,7 +72,7 @@ function EditExpenseContent() {
 
   return (
     <div className="min-h-screen bg-surface-page">
-      <AppHeader title={refund ? "Edit Refund" : "Edit Expense"} />
+      <AppHeader title={refund ? t("Edit Refund") : t("Edit Expense")} />
 
       <div className="max-w-md mx-auto p-4 pt-[92px] pb-20">
         <motion.div
@@ -80,10 +82,10 @@ function EditExpenseContent() {
         >
           <div className="mb-4">
             <h2 className="text-lg font-semibold text-ink-primary">
-              {refund ? "Edit Refund Details" : "Edit Expense Details"}
+              {refund ? t("Edit Refund Details") : t("Edit Expense Details")}
             </h2>
             <p className="text-sm text-ink-secondary">
-              Update the information below
+              {t("Update the information below")}
             </p>
           </div>
           <ExpenseFormFields
@@ -98,7 +100,7 @@ function EditExpenseContent() {
             createCategory={createCategory}
             forSuggestions={forSuggestions}
             createForValue={createForValue}
-            submitLabel={refund ? "Update Refund" : "Update Expense"}
+            submitLabel={refund ? t("Update Refund") : t("Update Expense")}
             requireCard={refund}
           />
         </motion.div>

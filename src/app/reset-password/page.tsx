@@ -1,5 +1,8 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
+import { LanguageSelect } from "@/components/LanguageSelect";
+
 import { useState, useEffect, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "convex/react";
@@ -12,6 +15,7 @@ import { Shield, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { RECOVERY_CODE_KEY } from "@/lib/recoveryCodeHandoff";
 
 function ResetPasswordForm() {
+  const { errorText, t } = useI18n();
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -39,22 +43,22 @@ function ResetPasswordForm() {
     e.preventDefault();
     
     if (!newPassword.trim() || !confirmPassword.trim()) {
-      toast.error("Please fill in all password fields.");
+      toast.error(t("Please fill in all password fields."));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      toast.error("Passwords do not match.");
+      toast.error(t("Passwords do not match."));
       return;
     }
 
     if (newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters long.");
+      toast.error(t("Password must be at least 6 characters long."));
       return;
     }
 
     if (!recoveryCode) {
-      toast.error("Recovery code is missing.");
+      toast.error(t("Recovery code is missing."));
       return;
     }
 
@@ -65,7 +69,7 @@ function ResetPasswordForm() {
         newPassword 
       });
       
-      toast.success("Password reset successfully! Logging you in...");
+      toast.success(t("Password reset successfully! Logging you in..."));
 
       // The code is single-use server-side; drop our copy too.
       sessionStorage.removeItem(RECOVERY_CODE_KEY);
@@ -79,7 +83,7 @@ function ResetPasswordForm() {
         : error instanceof Error 
         ? error.message 
         : "Failed to reset password. Please try again.";
-      toast.error(message);
+      toast.error(errorText(message));
       
       // If recovery code is invalid, redirect back to forgot password
       if (message.toLowerCase().includes("invalid recovery code")) {
@@ -96,8 +100,8 @@ function ResetPasswordForm() {
       <div className="min-h-screen bg-surface-page flex items-center justify-center">
         <div className="text-center">
           <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-accent border-r-transparent align-[-0.125em] motion-reduce:animate-[spin_1.5s_linear_infinite]"></div>
-          <div className="mt-4 text-lg font-medium text-ink-primary">Redirecting...</div>
-          <div className="mt-2 text-sm text-ink-secondary">Taking you to the forgot password page</div>
+          <div className="mt-4 text-lg font-medium text-ink-primary">{t("Redirecting...")}</div>
+          <div className="mt-2 text-sm text-ink-secondary">{t("Taking you to the forgot password page")}</div>
         </div>
       </div>
     );
@@ -110,13 +114,14 @@ function ResetPasswordForm() {
         animate={{ opacity: 1, y: 0 }}
         className="max-w-md w-full space-y-8"
       >
+        <LanguageSelect compact />
         <div className="text-center">
           <Shield className="mx-auto mb-4 text-sync-synced" size={48} />
           <h2 className="text-3xl font-extrabold text-ink-primary">
-            Reset Password
+            {t("Reset Password")}
           </h2>
           <p className="mt-2 text-sm text-ink-secondary">
-            Set your new password
+            {t("Set your new password")}
           </p>
         </div>
 
@@ -124,7 +129,7 @@ function ResetPasswordForm() {
           <div className="space-y-4">
             <div>
               <label htmlFor="newPassword" className="block text-sm font-medium text-ink-primary mb-2">
-                New Password
+                {t("New Password")}
               </label>
               <div className="relative">
                 <input
@@ -132,15 +137,15 @@ function ResetPasswordForm() {
                   name="newPassword"
                   type={showPassword ? "text" : "password"}
                   required
-                  placeholder="Enter new password (at least 6 characters)"
-                  className="appearance-none rounded-md relative block w-full px-3 py-2 pr-10 border border-border-default placeholder-ink-tertiary text-ink-primary bg-surface-raised focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
+                  placeholder={t("Enter new password (at least 6 characters)")}
+                  className="appearance-none rounded-md relative block w-full px-3 py-2 pe-10 border border-border-default placeholder-ink-tertiary text-ink-primary bg-surface-raised focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   disabled={isLoading}
                 />
                 <button
                   type="button"
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                  className="absolute inset-y-0 end-0 pe-3 flex items-center"
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? (
@@ -154,7 +159,7 @@ function ResetPasswordForm() {
 
             <div>
               <label htmlFor="confirmPassword" className="block text-sm font-medium text-ink-primary mb-2">
-                Confirm Password
+                {t("Confirm Password")}
               </label>
               <div className="relative">
                 <input
@@ -162,15 +167,15 @@ function ResetPasswordForm() {
                   name="confirmPassword"
                   type={showConfirmPassword ? "text" : "password"}
                   required
-                  placeholder="Confirm new password"
-                  className="appearance-none rounded-md relative block w-full px-3 py-2 pr-10 border border-border-default placeholder-ink-tertiary text-ink-primary bg-surface-raised focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
+                  placeholder={t("Confirm new password")}
+                  className="appearance-none rounded-md relative block w-full px-3 py-2 pe-10 border border-border-default placeholder-ink-tertiary text-ink-primary bg-surface-raised focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   disabled={isLoading}
                 />
                 <button
                   type="button"
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                  className="absolute inset-y-0 end-0 pe-3 flex items-center"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                 >
                   {showConfirmPassword ? (
@@ -189,7 +194,7 @@ function ResetPasswordForm() {
               disabled={isLoading}
               className="w-full flex justify-center items-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-accent-foreground bg-accent hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent disabled:opacity-50 min-h-[44px] cursor-pointer"
             >
-              {isLoading ? "Resetting Password..." : "Reset Password"}
+              {isLoading ? t("Resetting Password...") : t("Reset Password")}
             </button>
           </div>
         </form>
@@ -200,7 +205,7 @@ function ResetPasswordForm() {
             className="inline-flex items-center space-x-2 font-medium text-ink-link hover:text-ink-link-hover text-sm"
           >
             <ArrowLeft size={16} />
-            <span>Back to Recovery Code</span>
+            <span>{t("Back to Recovery Code")}</span>
           </Link>
         </div>
       </motion.div>
@@ -209,13 +214,14 @@ function ResetPasswordForm() {
 }
 
 export default function ResetPasswordPage() {
+  const { t } = useI18n();
   return (
     <Suspense fallback={
       <div className="min-h-screen bg-surface-page flex items-center justify-center">
         <div className="text-center">
           <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-accent border-r-transparent align-[-0.125em] motion-reduce:animate-[spin_1.5s_linear_infinite]"></div>
-          <div className="mt-4 text-lg font-medium text-ink-primary">Loading...</div>
-          <div className="mt-2 text-sm text-ink-secondary">Preparing password reset</div>
+          <div className="mt-4 text-lg font-medium text-ink-primary">{t("Loading...")}</div>
+          <div className="mt-2 text-sm text-ink-secondary">{t("Preparing password reset")}</div>
         </div>
       </div>
     }>

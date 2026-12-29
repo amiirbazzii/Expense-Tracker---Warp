@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { motion, useReducedMotion } from "framer-motion";
 import { useMemo, useState, useRef, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
@@ -10,21 +11,23 @@ import AppHeader from "@/components/AppHeader";
 import { BottomNav } from "@/components/BottomNav";
 import { useSettings } from "@/contexts/SettingsContext";
 import { useLocalData } from "@/hooks/useLocalData";
-import { formatCurrency, formatDate } from "@/lib/formatters";
 import { CategoryMap } from "@/features/investments/CategoryMap";
 import { History } from "@/features/investments/History";
 import { InvestmentForm } from "@/features/investments/InvestmentForm";
 import { assetKey, portfolio, type Currency, type Valuation } from "@/features/investments/model";
 
-const example: Valuation[] = ["Gold", "Crypto", "Stocks", "Cash"].map((category, i) => ({
-  category,
+const example = ["Gold", "Crypto", "Stocks", "Cash"] as const;
+
+export default function InvestmentsPage() {
+  const { formatCurrency, formatDate, t } = useI18n();
+  const samples: Valuation[] = example.map((name, i) => ({
+  category: t(name),
+  icon: name.toLowerCase(),
   value: [45, 25, 18, 12][i],
   holdings: [],
   currency: "USD",
   recordedAt: 0,
 }));
-
-export default function InvestmentsPage() {
   const { settings, isLoading: loadingSettings } = useSettings();
   const { investments, isLoading, investmentBackendMissing } = useLocalData();
   const preferred = settings?.currency ?? "USD";
@@ -90,7 +93,7 @@ export default function InvestmentsPage() {
       <>
         <AppHeader />
         <main className="mx-auto max-w-md px-4 pt-28 text-ink-secondary" role="status">
-          Portfolio sync is not available on the server yet. Please try again later.
+          {t("Portfolio sync is not available on the server yet. Please try again later.")}
         </main>
         <BottomNav />
       </>
@@ -117,7 +120,7 @@ export default function InvestmentsPage() {
           !loading &&
           total > 0 && (
             <Button variant="secondary" size="small" onClick={() => setEditing("")}>
-              Add asset
+              {t("Add asset")}
             </Button>
           )
         }
@@ -130,7 +133,7 @@ export default function InvestmentsPage() {
         className="fixed inset-x-0 top-[69px] bottom-[81px] mx-auto max-w-md pointer-coarse:snap-y pointer-coarse:snap-mandatory overflow-y-auto overscroll-none px-4 scrollbar-hide"
       >
         {loading ? (
-          <p role="status">Loading portfolio…</p>
+          <p role="status">{t("Loading portfolio…")}</p>
         ) : (
           <>
             <div className="flex min-h-full snap-start snap-always flex-col gap-4 py-4">
@@ -149,20 +152,20 @@ export default function InvestmentsPage() {
                           setSelected(c);
                         }}
                       >
-                        {c === "IRR" ? "Toman" : c}
+                        {c === "IRR" ? t("Toman") : c}
                       </button>
                     ))}
                   </div>
-                  <p className="text-xs text-ink-secondary">Each currency has a separate portfolio.</p>
+                  <p className="text-xs text-ink-secondary">{t("Each currency has a separate portfolio.")}</p>
                 </div>
               )}
               {total > 0 && latest ? (
                 <>
                   <section className="space-y-1">
-                    <p className="text-sm text-ink-secondary">Total portfolio value</p>
+                    <p className="text-sm text-ink-secondary">{t("Total portfolio value")}</p>
                     <p className="break-words text-3xl font-semibold tracking-tight">{money(total)}</p>
                     <p className="text-xs text-ink-secondary">
-                      Last manual update · {formatDate(latest.recordedAt, calendar)}
+                      {t("Last manual update ·")} {formatDate(latest.recordedAt, calendar)}
                     </p>
                   </section>
                   <CategoryMap
@@ -179,20 +182,19 @@ export default function InvestmentsPage() {
               ) : (
                 <section className="space-y-5">
                   <div className="space-y-2">
-                    <h2 className="text-2xl font-semibold tracking-tight">Build your portfolio</h2>
+                    <h2 className="text-2xl font-semibold tracking-tight">{t("Build your portfolio")}</h2>
                     <p className="text-sm leading-relaxed text-ink-secondary">
-                      Start with the current value of one asset category. You can add individual holdings
-                      anytime.
+                      {t("Start with the current value of one asset category. You can add individual holdings anytime.")}
                     </p>
                   </div>
                   <div className="space-y-2">
                     <p className="text-xs font-medium text-ink-secondary">
-                      Example allocation · Tap a category to start
+                      {t("Example allocation · Tap a category to start")}
                     </p>
-                    <CategoryMap items={example} total={100} select={setEditing} />
+                    <CategoryMap items={samples} total={100} select={setEditing} />
                   </div>
                   <Button variant="secondary" size="small" onClick={() => setEditing("")}>
-                    Add asset
+                    {t("Add asset")}
                   </Button>
                 </section>
               )}

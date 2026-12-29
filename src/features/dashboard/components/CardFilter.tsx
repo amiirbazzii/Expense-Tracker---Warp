@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { motion } from "framer-motion";
 import { CreditCard } from "lucide-react";
 import { Chip } from "@/components/Chip";
@@ -18,6 +19,7 @@ interface CardFilterProps {
 }
 
 export const CardFilter = ({ cards, selectedCardId, onSelectCard, leadingSlot }: CardFilterProps) => {
+  const { t } = useI18n();
   return (
     <div className="py-4 border-t border-border-subtle">
       <div 
@@ -40,7 +42,7 @@ export const CardFilter = ({ cards, selectedCardId, onSelectCard, leadingSlot }:
           }}
         >
           {leadingSlot && (
-            <div className="flex items-center gap-2 flex-shrink-0 pr-2">
+            <div className="flex items-center gap-2 flex-shrink-0 pe-2">
               <div className="flex-shrink-0 whitespace-nowrap">
                 {leadingSlot}
               </div>
@@ -55,7 +57,7 @@ export const CardFilter = ({ cards, selectedCardId, onSelectCard, leadingSlot }:
             aria-pressed={selectedCardId === null}
           >
             <Chip variant={selectedCardId === null ? 'enabled' : 'default'}>
-              All
+              {t("All")}
             </Chip>
           </motion.div>
           {[...cards].sort((a, b) => (a.isArchived ? 1 : 0) - (b.isArchived ? 1 : 0)).map((card) => (

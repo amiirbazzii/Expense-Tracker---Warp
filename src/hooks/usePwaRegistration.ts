@@ -1,5 +1,7 @@
 "use client";
 
+import { translator } from "@/i18n/messages";
+import { deviceLanguage } from "@/i18n/language";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { ensureAppShell } from "@/lib/pwa/warmAppShell";
@@ -105,10 +107,11 @@ export function usePwaRegistration() {
           // replace the previous prompt, not stack a new one on top.
           if (toastId !== null) toast.dismiss(toastId);
 
-          toastId = toast("Update available", {
-            description: "A new version is ready.",
+          const { t } = translator(deviceLanguage());
+          toastId = toast(t("Update available"), {
+            description: t("A new version is ready."),
             action: {
-              label: "Update",
+              label: t("Update"),
               // Same action as the Settings button — dismiss this
               // notification and load the new app shell once.
               onClick: () => {

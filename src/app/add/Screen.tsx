@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useState, useEffect, Suspense } from "react";
 import { motion } from "framer-motion";
 import { BottomNav } from "@/components/BottomNav";
@@ -56,6 +57,7 @@ const capitalizeWords = (str: string) =>
     .join(" ");
 
 function AddTransactionContent() {
+  const { t } = useI18n();
   const activeTab = useSearchParams().get("tab") === "income" ? "income" : "expense";
   const handleTabChange = (tab: "expense" | "income") => {
     if (activeTab === tab) return;
@@ -81,10 +83,10 @@ function AddTransactionContent() {
   } = useIncomeForm();
 
   const { deleteWithUndo: deleteExpense, filterPending: filterExpenses } =
-    useDeleteWithUndo<ExpenseDoc>((id) => localDataStore.deleteExpense(id), "Expense");
+    useDeleteWithUndo<ExpenseDoc>((id) => localDataStore.deleteExpense(id), t("Expense"));
 
   const { deleteWithUndo: deleteIncome, filterPending: filterIncomes } =
-    useDeleteWithUndo<IncomeDoc>((id) => localDataStore.deleteIncome(id), "Income");
+    useDeleteWithUndo<IncomeDoc>((id) => localDataStore.deleteIncome(id), t("Income"));
 
   const {
     cards, activeCards, localExpenses, localIncome, catSuggestions, createCategory,
@@ -135,8 +137,8 @@ function AddTransactionContent() {
       <div className="max-w-lg mx-auto py-4 pt-[68px] pb-24">
         <Tabs
           tabs={[
-            { id: "expense", label: "Expense" },
-            { id: "income", label: "Income" },
+            { id: "expense", label: t("Expense") },
+            { id: "income", label: t("Income") },
           ]}
           activeTab={activeTab}
           onChange={handleTabChange}
@@ -257,6 +259,7 @@ function ExpenseTab({
   onEdit: (id: string) => void;
   onManageCategories: () => void;
 }) {
+  const { t } = useI18n();
   const isOnline = useOnlineStatus();
   return (
     <div className="space-y-6 px-4">
@@ -266,9 +269,9 @@ function ExpenseTab({
         transition={{ duration: 0.3 }}
       >
         <div className="mb-4">
-          <h2 className="text-2xl font-medium text-ink-primary">Add New Expense</h2>
+          <h2 className="text-2xl font-medium text-ink-primary">{t("Add New Expense")}</h2>
           <p className="mt-1 text-sm font-light leading-5 text-ink-secondary">
-            Fill in the details below to track your expense
+            {t("Fill in the details below to track your expense")}
           </p>
         </div>
         <form onSubmit={onSubmit} className="space-y-4">
@@ -281,7 +284,7 @@ function ExpenseTab({
             type="text"
             value={form.title}
             onChange={(e) => setField("title", e.target.value)}
-            placeholder="Add a title"
+            placeholder={t("Add a title")}
             icon={Type}
             required
           />
@@ -293,20 +296,20 @@ function ExpenseTab({
           <SmartSelectInput
             icon={Tag}
             name="category"
-            label="Categories *"
+            label={t("Categories *")}
             multiple
             value={form.category}
             onChange={(v) => setField("category", v)}
             fetchSuggestions={catSuggestions}
             onCreateNew={createCategory}
             formatNewItem={capitalizeWords}
-            placeholder="Choose category"
+            placeholder={t("Choose category")}
             rightIcon={
               <button
                 type="button"
                 onClick={onManageCategories}
                 className="p-1.5 rounded-lg text-ink-tertiary hover:text-ink-primary hover:bg-surface-hover transition-colors"
-                aria-label="Manage categories"
+                aria-label={t("Manage categories")}
               >
                 <Settings2 size={16} />
               </button>
@@ -315,18 +318,18 @@ function ExpenseTab({
           <SmartSelectInput
             icon={User}
             name="for"
-            label="For (Optional)"
+            label={t("For (Optional)")}
             multiple={false}
             value={form.for}
             onChange={(v) => setField("for", v)}
             fetchSuggestions={forSuggestions}
             onCreateNew={createForValue}
             formatNewItem={capitalizeWords}
-            placeholder="Who is this for"
-            rightText="Optional"
+            placeholder={t("Who is this for")}
+            rightText={t("Optional")}
           />
           <CustomDatePicker
-            label="Date *"
+            label={t("Date *")}
             value={format(form.date, "yyyy-MM-dd")}
             onChange={onDateChange}
           />
@@ -336,7 +339,7 @@ function ExpenseTab({
             disabled={isSubmitting || form.category.length === 0 || !form.cardId}
             loading={isSubmitting}
           >
-            Add Expense
+            {t("Add Expense")}
           </Button>
         </form>
       </motion.div>
@@ -346,7 +349,7 @@ function ExpenseTab({
           year={year}
           onPreviousMonth={onPrevMonth}
           onNextMonth={onNextMonth}
-          subtitle="Expense History"
+          subtitle={t("Expense History")}
           variant="card"
         />
         {expenses.length > 0 ? (
@@ -355,7 +358,7 @@ function ExpenseTab({
               <ExpenseCard
                 key={expense._id}
                 expense={expense}
-                cardName={cardMap[expense.cardId!] || "Unknown Card"}
+                cardName={cardMap[expense.cardId!] || t("Unknown Card")}
                 onDelete={onDelete}
                 onEdit={onEdit}
                 status={cardStatus(expense.syncStatus, isOnline)}
@@ -365,7 +368,7 @@ function ExpenseTab({
         ) : (
           <div className="text-center py-12">
             <Receipt className="mx-auto text-ink-tertiary mb-4" size={48} />
-            <p className="text-ink-secondary">You have no expenses recorded for this month.</p>
+            <p className="text-ink-secondary">{t("You have no expenses recorded for this month.")}</p>
           </div>
         )}
       </div>
@@ -410,6 +413,7 @@ function IncomeTab({
   onEdit: (id: string) => void;
   onManageCategories: () => void;
 }) {
+  const { t } = useI18n();
   const isOnline = useOnlineStatus();
   return (
     <div className="space-y-6 px-4">
@@ -419,9 +423,9 @@ function IncomeTab({
         transition={{ duration: 0.3 }}
       >
         <div className="mb-4">
-          <h2 className="text-2xl font-medium text-ink-primary">Add New Income</h2>
+          <h2 className="text-2xl font-medium text-ink-primary">{t("Add New Income")}</h2>
           <p className="mt-1 text-sm font-light leading-5 text-ink-secondary">
-            Fill in the details below to track your income
+            {t("Fill in the details below to track your income")}
           </p>
         </div>
         <form onSubmit={onSubmit} className="space-y-4">
@@ -434,7 +438,7 @@ function IncomeTab({
             type="text"
             value={form.source}
             onChange={(e) => setField("source", e.target.value)}
-            placeholder="Add a title"
+            placeholder={t("Add a title")}
             icon={Type}
             required
           />
@@ -446,27 +450,27 @@ function IncomeTab({
           <SmartSelectInput
             icon={Tag}
             name="category"
-            label="Category *"
+            label={t("Category *")}
             multiple={false}
             value={form.category}
             onChange={(v) => setField("category", v)}
             fetchSuggestions={catSuggestions}
             onCreateNew={createIncomeCategory}
             formatNewItem={capitalizeWords}
-            placeholder="Choose category"
+            placeholder={t("Choose category")}
             rightIcon={
               <button
                 type="button"
                 onClick={onManageCategories}
                 className="p-1.5 rounded-lg text-ink-tertiary hover:text-ink-primary hover:bg-surface-hover transition-colors"
-                aria-label="Manage categories"
+                aria-label={t("Manage categories")}
               >
                 <Settings2 size={16} />
               </button>
             }
           />
           <CustomDatePicker
-            label="Date *"
+            label={t("Date *")}
             value={format(form.date, "yyyy-MM-dd")}
             onChange={onDateChange}
           />
@@ -476,7 +480,7 @@ function IncomeTab({
                 value={form.notes}
                 onChange={(e) => setField("notes", e.target.value)}
                 className={`w-full bg-transparent outline-none placeholder:text-ink-secondary resize-none min-h-[88px] text-sm ${form.notes ? "font-medium text-ink-primary" : "font-normal text-ink-primary"}`}
-                placeholder="Notes (Optional)"
+                placeholder={t("Notes (Optional)")}
               />
             </div>
           </div>
@@ -486,7 +490,7 @@ function IncomeTab({
             disabled={isSubmitting || form.category.length === 0 || !form.cardId}
             loading={isSubmitting}
           >
-            Add Income
+            {t("Add Income")}
           </Button>
         </form>
       </motion.div>
@@ -496,7 +500,7 @@ function IncomeTab({
           year={year}
           onPreviousMonth={onPrevMonth}
           onNextMonth={onNextMonth}
-          subtitle="Income History"
+          subtitle={t("Income History")}
           variant="card"
         />
         {incomes.length > 0 ? (
@@ -505,7 +509,7 @@ function IncomeTab({
               <IncomeCard
                 key={income._id}
                 income={income}
-                cardName={cardMap[income.cardId] || "Unknown Card"}
+                cardName={cardMap[income.cardId] || t("Unknown Card")}
                 onDelete={onDelete}
                 onEdit={onEdit}
                 status={cardStatus(income.syncStatus, isOnline)}
@@ -515,7 +519,7 @@ function IncomeTab({
         ) : (
           <div className="text-center py-12">
             <TrendingUp className="mx-auto text-ink-tertiary mb-4" size={48} />
-            <p className="text-ink-secondary">You have no income recorded for this month.</p>
+            <p className="text-ink-secondary">{t("You have no income recorded for this month.")}</p>
           </div>
         )}
       </div>

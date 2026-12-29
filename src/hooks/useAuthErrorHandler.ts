@@ -1,3 +1,4 @@
+import { useI18n } from "@/i18n/useI18n";
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
@@ -7,17 +8,18 @@ import { useRouter } from 'next/navigation';
  * when their token becomes invalid
  */
 export function useAuthErrorHandler() {
+  const { t } = useI18n();
   const { token, logout } = useAuth();
   const router = useRouter();
 
   const handleAuthError = async (error: any) => {
     // Check if the error is an authentication error
-    if (error?.message?.includes('Authentication required') || 
+    if (error?.message?.includes("Authentication required") ||
         error?.message?.includes('authentication') ||
         (error?.status === 401)) {
       
       console.warn('Authentication error detected, logging out user');
-      toast.error('Your session has expired. Please log in again.');
+      toast.error(t("Your session has expired. Please log in again."));
       
       try {
         await logout();

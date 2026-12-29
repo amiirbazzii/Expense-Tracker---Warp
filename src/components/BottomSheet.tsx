@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { addSheetScrim } from "@/lib/systemBars";
 import { useEffect, useLayoutEffect, type ReactNode } from "react";
@@ -22,6 +23,7 @@ export function BottomSheet({
   children,
   contentClassName = "max-h-[70vh] overflow-y-auto p-4 pb-10",
 }: BottomSheetProps) {
+  const { t } = useI18n();
   useAndroidBack(open, onClose);
   useLayoutEffect(() => {
     if (open) return addSheetScrim();
@@ -74,7 +76,7 @@ export function BottomSheet({
                   <button
                     onClick={onClose}
                     className="rounded-full p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-ink-secondary hover:text-ink-primary hover:bg-surface-hover transition-colors"
-                    aria-label="Close"
+                    aria-label={t("Close")}
                   >
                     <svg
                       width="20"

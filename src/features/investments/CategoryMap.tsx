@@ -1,5 +1,5 @@
+import { useI18n } from "@/i18n/useI18n";
 import { useLayoutEffect, useRef, useState } from "react";
-import { formatCurrency } from "@/lib/formatters";
 import styles from "./Map.module.css";
 import {
   Stone,
@@ -45,7 +45,7 @@ const presets = [
   { name: "Silver", color: "#c7d3df", Icon: Gem },
   { name: "Copper", color: "#edac88", Icon: Cylinder },
   { name: "Titanium", color: "#b5c4e0", Icon: Hexagon },
-];
+] as const;
 
 export const categories = presets.map((p) => p.name);
 export const iconChoices = [
@@ -71,7 +71,7 @@ export const iconChoices = [
   { id: "nature", name: "Agriculture", Icon: Leaf },
   { id: "art", name: "Art", Icon: Palette },
   { id: "other", name: "Other", Icon: Layers3 },
-];
+] as const;
 
 export function selectedIcon(name: string, icon?: string) {
   return (
@@ -112,6 +112,7 @@ export function CategoryMap({
   total: number;
   select: (name: string, item: Valuation) => void;
 }) {
+  const { digits, formatCurrency, t } = useI18n();
   const container = useRef<HTMLDivElement>(null);
   const [bounds, setBounds] = useState({ width: 360, height: 256 });
   useLayoutEffect(() => {
@@ -135,27 +136,20 @@ export function CategoryMap({
           94 * Math.ceil(items.length / Math.max(1, Math.floor(bounds.width / 108))),
         ),
       }}
-      aria-label="Portfolio allocation"
+      aria-label={t("Portfolio allocation")}
     >
       {cells.map(({ item, x, y, width, height: cellHeight }) => {
         const { color, Icon } = appearance(item.category, item.icon);
-        const share = percent(item.value / total);
+        const share = digits(percent(item.value / total));
         const amount = formatCurrency(item.value, item.currency);
         const compact = amount.length * 7.5 > width - 22;
-        const display = compact
-          ? formatCurrency(1, item.currency).replace(
-              "1",
-              new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(
-                item.value,
-              ),
-            )
-          : amount;
+        const display = compact ? formatCurrency(item.value, item.currency, true) : amount;
         return (
           <button
             key={item.assetKey ?? item.category}
             type="button"
             onClick={() => select(item.category, item)}
-            aria-label={expanded ? "Update " + item.category : item.category + " " + share}
+            aria-label={expanded ? t("Update {name}", { name: item.category }) : item.category + " " + share}
             title={item.category + " · " + share + (expanded ? " · " + amount : "")}
             style={{
               backgroundColor: color,
@@ -165,7 +159,7 @@ export function CategoryMap({
               width: width - 4,
               height: cellHeight - 4,
             }}
-            className="absolute flex flex-col items-start justify-between overflow-hidden rounded-xl p-2 text-left transition hover:brightness-95 active:scale-[.98] focus-visible:outline-offset-[-3px] [container-type:inline-size]"
+            className="absolute flex flex-col items-start justify-between overflow-hidden rounded-xl p-2 text-start transition hover:brightness-95 active:scale-[.98] focus-visible:outline-offset-[-3px] [container-type:inline-size]"
           >
             {cellHeight >= 114 && <Icon size={20} className="shrink-0" />}
             <span className={styles.details + " my-auto last:mt-auto last:mb-0"}>

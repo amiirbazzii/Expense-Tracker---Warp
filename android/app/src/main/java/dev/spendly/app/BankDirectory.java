@@ -5,58 +5,64 @@ import java.util.regex.Pattern;
 
 /** Match a named sender or a bank heading, never a bank mentioned in the narrative. */
 enum BankDirectory {
-    BLU("بلو", "blubank|blu"),
-    MELLAT("ملت", "mellat"),
-    SEPAH("سپه", "sepah"),
-    RESALAT("(?:قرض ?الحسنه )?رسالت", "resalat|rqbank"),
-    MELLI("ملی(?: ایران)?", "melli|bmi"),
-    PASARGAD("پاسارگاد", "pasargad|bpasargad|bpi"),
-    TOBANK("تو ?بانک", "tobank"),
-    WEPOD("وی ?پاد", "wepod|wipod|vipad"),
-    HIBANK("های ?بانک", "hibank|highbank"),
-    SADERAT("صادرات(?: ایران)?", "saderat|bsi"),
-    TEJARAT("تجارت", "tejarat"),
-    SAMAN("سامان", "saman|sb24"),
-    REFAH("رفاه(?: کارگران)?", "refah"),
-    MASKAN("مسکن", "maskan"),
-    KESHAVARZI("کشاورزی", "keshavarzi|bki"),
-    MEHR("(?:(?:قرض ?الحسنه )?مهر ایران|مهرایران)", "mehriran|qmb"),
-    PARSIAN("پارسیان", "parsian"),
-    EGHTESAD("اقتصاد ?نوین", "eghtesadnovin|enbank"),
-    SHAHR("شهر", "shahr"),
-    GARDESHGARI("گردشگری", "gardeshgari|tourismbank"),
-    KHAVARMIANEH("خاور ?میانه", "khavarmianeh|middleeastbank"),
-    BANKINO("بانکینو", "bankino"),
-    SINA("سینا", "sina"),
-    SARMAYEH("سرمایه", "sarmayeh"),
-    AYANDEH("آینده", "ayandeh"),
-    DAY("دی", "daybank|bankday"),
-    IRANZAMIN("ایران ?زمین", "iranzamin|izbank"),
-    POSTBANK("پست ?بانک(?: ایران)?", "postbank"),
-    KARAFARIN("کارآفرین", "karafarin"),
-    SANAT("صنعت و معدن", "sanatvamadan|bim"),
-    TAAVON("توسعه تعاون", "ttbank"),
-    EXPORT("توسعه صادرات(?: ایران)?", "edbi"),
-    MELAL("(?:موسسه اعتباری )?ملل", "melal"),
-    IRANVENEZUELA("(?:مشترک )?ایران و ونزوئلا", "ivbb"),
-    SEPINO("سپینو", "sepino"),
-    ABANK("آبانک", "abank"),
-    OMIDBANK("امید ?بانک", "omidbank"),
-    BAJET("باجت", "bajet"),
+    BLU("Blu", "بلو", "بلو", "blubank|blu"),
+    MELLAT("Mellat", "ملت", "ملت", "mellat"),
+    SEPAH("Sepah", "سپه", "سپه", "sepah"),
+    RESALAT("Resalat", "رسالت", "(?:قرض ?الحسنه )?رسالت", "resalat|rqbank"),
+    MELLI("Melli", "ملی", "ملی(?: ایران)?", "melli|bmi"),
+    PASARGAD("Pasargad", "پاسارگاد", "پاسارگاد", "pasargad|bpasargad|bpi"),
+    TOBANK("Tobank", "تو بانک", "تو ?بانک", "tobank"),
+    WEPOD("Wepod", "ویپاد", "وی ?پاد", "wepod|wipod|vipad"),
+    HIBANK("HiBank", "های بانک", "های ?بانک", "hibank|highbank"),
+    SADERAT("Saderat", "صادرات", "صادرات(?: ایران)?", "saderat|bsi"),
+    TEJARAT("Tejarat", "تجارت", "تجارت", "tejarat"),
+    SAMAN("Saman", "سامان", "سامان", "saman|sb24"),
+    REFAH("Refah", "رفاه", "رفاه(?: کارگران)?", "refah"),
+    MASKAN("Maskan", "مسکن", "مسکن", "maskan"),
+    KESHAVARZI("Keshavarzi", "کشاورزی", "کشاورزی", "keshavarzi|bki"),
+    MEHR("Mehr Iran", "مهر ایران", "(?:(?:قرض ?الحسنه )?مهر ایران|مهرایران)", "mehriran|qmb"),
+    PARSIAN("Parsian", "پارسیان", "پارسیان", "parsian"),
+    EGHTESAD("Eghtesad Novin", "اقتصاد نوین", "اقتصاد ?نوین", "eghtesadnovin|enbank"),
+    SHAHR("Shahr", "شهر", "شهر", "shahr"),
+    GARDESHGARI("Gardeshgari", "گردشگری", "گردشگری", "gardeshgari|tourismbank"),
+    KHAVARMIANEH("Middle East", "خاورمیانه", "خاور ?میانه", "khavarmianeh|middleeastbank"),
+    BANKINO("Bankino", "بانکینو", "بانکینو", "bankino"),
+    SINA("Sina", "سینا", "سینا", "sina"),
+    SARMAYEH("Sarmayeh", "سرمایه", "سرمایه", "sarmayeh"),
+    AYANDEH("Ayandeh", "آینده", "آینده", "ayandeh"),
+    DAY("Day", "دی", "دی", "daybank|bankday"),
+    IRANZAMIN("Iran Zamin", "ایران زمین", "ایران ?زمین", "iranzamin|izbank"),
+    POSTBANK("Post Bank", "پست بانک", "پست ?بانک(?: ایران)?", "postbank"),
+    KARAFARIN("Karafarin", "کارآفرین", "کارآفرین", "karafarin"),
+    SANAT("Sanat va Madan", "صنعت و معدن", "صنعت و معدن", "sanatvamadan|bim"),
+    TAAVON("Tosee Taavon", "توسعه تعاون", "توسعه تعاون", "ttbank"),
+    EXPORT("Tosee Saderat", "توسعه صادرات", "توسعه صادرات(?: ایران)?", "edbi"),
+    MELAL("Melal", "ملل", "(?:موسسه اعتباری )?ملل", "melal"),
+    IRANVENEZUELA("Iran Venezuela", "ایران و ونزوئلا", "(?:مشترک )?ایران و ونزوئلا", "ivbb"),
+    SEPINO("Sepino", "سپینو", "سپینو", "sepino"),
+    ABANK("Abank", "آبانک", "آبانک", "abank"),
+    OMIDBANK("Omidbank", "امید بانک", "امید ?بانک", "omidbank"),
+    BAJET("Bajet", "باجت", "باجت", "bajet"),
     OTHER;
 
     // A new bank can use the same statement format. Require a standalone
     // Persian heading and never send an unrecognized name to the web view.
     BankDirectory() {
+        displayName = "Other bank";
+        persianName = "بانک دیگر";
         sender = Pattern.compile("(?!)");
         header = Pattern.compile("^بانک [آ-ی]{2,20}(?: [آ-ی]{1,20}){0,4} *\\n");
     }
 
     final String key = name().toLowerCase(Locale.ROOT);
+    final String displayName;
+    final String persianName;
     private final Pattern sender;
     private final Pattern header;
 
-    BankDirectory(String persian, String latin) {
+    BankDirectory(String displayName, String persianName, String persian, String latin) {
+        this.displayName = displayName;
+        this.persianName = persianName;
         String prefix = "بانک(?: *داری (?:دیجیتالی?|الکترونیکی?)(?: بانک)?)? *";
         String fa = "(?:" + prefix + ")?(?:" + persian + ")(?: *بانک)?";
         String en = "(?:bank *)?(?:" + latin + ")(?: *bank)?";

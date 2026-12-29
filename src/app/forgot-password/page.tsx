@@ -1,5 +1,9 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
+import { LanguageSelect } from "@/components/LanguageSelect";
+import { parseDigits } from "@/lib/formatters";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "convex/react";
@@ -12,6 +16,7 @@ import { Shield, ArrowLeft } from "lucide-react";
 import { RECOVERY_CODE_KEY } from "@/lib/recoveryCodeHandoff";
 
 export default function ForgotPasswordPage() {
+  const { errorText, t } = useI18n();
   const [recoveryCode, setRecoveryCode] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
@@ -22,14 +27,14 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     
     if (!recoveryCode.trim()) {
-      toast.error("Please enter your recovery code.");
+      toast.error(t("Please enter your recovery code."));
       return;
     }
 
     setIsLoading(true);
     try {
       await validateRecoveryMutation({ recoveryCode: recoveryCode.trim() });
-      toast.success("Recovery code verified!");
+      toast.success(t("Recovery code verified!"));
 
       // Hand the code to the reset page via sessionStorage rather than the URL.
       // A code in the query string leaks into browser history, Referer headers,
@@ -42,7 +47,7 @@ export default function ForgotPasswordPage() {
         : error instanceof Error 
         ? error.message 
         : "Invalid recovery code. Please try again.";
-      toast.error(message);
+      toast.error(errorText(message));
     } finally {
       setIsLoading(false);
     }
@@ -55,35 +60,37 @@ export default function ForgotPasswordPage() {
         animate={{ opacity: 1, y: 0 }}
         className="max-w-md w-full space-y-8"
       >
+        <LanguageSelect compact />
         <div className="text-center">
           <Shield className="mx-auto mb-4 text-accent" size={48} />
           <h2 className="text-3xl font-extrabold text-ink-primary">
-            Forgot Password?
+            {t("Forgot Password?")}
           </h2>
           <p className="mt-2 text-sm text-ink-secondary">
-            Enter your recovery code to reset your password
+            {t("Enter your recovery code to reset your password")}
           </p>
         </div>
 
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <div>
             <label htmlFor="recoveryCode" className="block text-sm font-medium text-ink-primary mb-2">
-              Recovery Code
+              {t("Recovery Code")}
             </label>
             <input
               id="recoveryCode"
               name="recoveryCode"
               type="text"
               required
+              dir="ltr"
               placeholder="AB12-CD34-EF"
               className="appearance-none rounded-md relative block w-full px-3 py-2 border border-border-default placeholder-ink-tertiary text-ink-primary bg-surface-raised focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent sm:text-sm font-mono"
               value={recoveryCode}
-              onChange={(e) => setRecoveryCode(e.target.value.toUpperCase())}
+              onChange={(e) => setRecoveryCode(parseDigits(e.target.value).toUpperCase())}
               disabled={isLoading}
               maxLength={12}
             />
             <p className="mt-1 text-xs text-ink-tertiary">
-              Enter the 10-character recovery code from your settings
+              {t("Enter the 10-character recovery code from your settings")}
             </p>
           </div>
 
@@ -93,7 +100,7 @@ export default function ForgotPasswordPage() {
               disabled={isLoading}
               className="w-full flex justify-center items-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-accent-foreground bg-accent hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent disabled:opacity-50 min-h-[44px] cursor-pointer"
             >
-              {isLoading ? "Verifying..." : "Verify Recovery Code"}
+              {isLoading ? t("Verifying...") : t("Verify Recovery Code")}
             </button>
           </div>
         </form>
@@ -104,11 +111,11 @@ export default function ForgotPasswordPage() {
             className="inline-flex items-center space-x-2 font-medium text-ink-link hover:text-ink-link-hover text-sm"
           >
             <ArrowLeft size={16} />
-            <span>Back to Login</span>
+            <span>{t("Back to Login")}</span>
           </Link>
           
           <div className="text-xs text-ink-tertiary">
-            Don&apos;t have a recovery code? Contact support or access Settings from a logged-in device.
+            {t("Don't have a recovery code? Contact support or access Settings from a logged-in device.")}
           </div>
         </div>
       </motion.div>

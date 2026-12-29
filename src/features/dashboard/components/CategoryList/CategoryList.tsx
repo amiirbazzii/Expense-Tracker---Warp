@@ -1,8 +1,8 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { motion } from "framer-motion";
 import { useSettings } from "@/contexts/SettingsContext";
-import { formatCurrency } from "@/lib/formatters";
 import { useMemo, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ExpenseCard } from "@/components/cards/ExpenseCard";
@@ -35,6 +35,7 @@ interface CategoryListProps {
 }
 
 export function CategoryList({ categoryTotals, expenses = [], income = [], mode = 'expenses', cardMap = {} }: CategoryListProps) {
+  const { formatCurrency, t } = useI18n();
   const isOnline = useOnlineStatus();
   const { settings } = useSettings();
   const [openCategory, setOpenCategory] = useState<string | null>(null);
@@ -46,12 +47,12 @@ export function CategoryList({ categoryTotals, expenses = [], income = [], mode 
   const { deleteWithUndo: deleteExpense, filterPending: filterExpenses } =
     useDeleteWithUndo<Expense>(
       (id) => localDataStore.deleteExpense(id),
-      "Expense",
+      t("Expense"),
     );
   const { deleteWithUndo: deleteIncome, filterPending: filterIncomes } =
     useDeleteWithUndo<Income>(
       (id) => localDataStore.deleteIncome(id),
-      "Income",
+      t("Income"),
     );
 
   // `expenses`/`income` arrive already filtered, so drilling into a category
@@ -106,7 +107,7 @@ export function CategoryList({ categoryTotals, expenses = [], income = [], mode 
                 {category}
               </span>
               <span className="text-base font-semibold text-ink-primary">
-                {settings ? formatCurrency(amount, settings.currency) : `$${amount.toFixed(2)}`}
+                {formatCurrency(amount, settings?.currency ?? "USD")}
               </span>
             </button>
           ))}
@@ -125,7 +126,7 @@ export function CategoryList({ categoryTotals, expenses = [], income = [], mode 
                     key={String(item._id)}
                     status={badgeFor(item.syncStatus, isOnline)}
                     income={item}
-                    cardName={cardMap[item.cardId ?? ""] || "Unknown Card"}
+                    cardName={cardMap[item.cardId ?? ""] || t("Unknown Card")}
                     onDelete={(id) => deleteIncome(String(id))}
                     onEdit={(id) => setEditIncomeId(id as Id<"income">)}
                   />
@@ -135,13 +136,13 @@ export function CategoryList({ categoryTotals, expenses = [], income = [], mode 
                     key={String(item._id)}
                     status={badgeFor(item.syncStatus, isOnline)}
                     expense={item}
-                    cardName={cardMap[item.cardId ?? ""] || "Unknown Card"}
+                    cardName={cardMap[item.cardId ?? ""] || t("Unknown Card")}
                     onDelete={(id) => deleteExpense(String(id))}
                     onEdit={(id) => setEditExpenseId(id as Id<"expenses">)}
                   />
                 ))}
             {isEmpty && (
-              <p className="text-sm text-ink-secondary text-center py-6">No items in this category.</p>
+              <p className="text-sm text-ink-secondary text-center py-6">{t("No items in this category.")}</p>
             )}
           </div>
         )}

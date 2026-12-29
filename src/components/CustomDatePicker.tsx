@@ -1,8 +1,8 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useSettings } from "@/contexts/SettingsContext";
-import { GregorianDatePicker } from "./date-pickers/GregorianDatePicker";
-import { PersianDatePicker } from "./date-pickers/PersianDatePicker";
+import { CalendarPicker } from "./date-pickers/CalendarPicker";
 
 interface CustomDatePickerProps {
   value: string;
@@ -11,10 +11,9 @@ interface CustomDatePickerProps {
 }
 
 export function CustomDatePicker(props: CustomDatePickerProps) {
+  const { language } = useI18n();
   const { settings } = useSettings();
   const isJalali = settings?.calendar === "jalali";
 
-  return isJalali
-    ? <PersianDatePicker {...props} />
-    : <GregorianDatePicker {...props} />;
+  return <CalendarPicker key={language + settings?.calendar} jalali={isJalali} {...props} />;
 }

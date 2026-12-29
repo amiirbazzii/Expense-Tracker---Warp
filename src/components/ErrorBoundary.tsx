@@ -1,5 +1,7 @@
 "use client";
 
+import { translator } from "@/i18n/messages";
+import { deviceLanguage } from "@/i18n/language";
 import React from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -58,6 +60,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
   render() {
     if (this.state.hasError) {
+      const { t } = translator(deviceLanguage());
       // If redirectToHome is false, show the error UI
       if (this.props.redirectToHome === false) {
         return (
@@ -69,10 +72,10 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                 </svg>
               </div>
               <h2 className="text-lg font-semibold text-ink-primary mb-2">
-                Application Error
+                {t("Application Error")}
               </h2>
               <p className="text-ink-secondary mb-6">
-                Something went wrong. Please try refreshing the page or contact support if the problem persists.
+                {t("Something went wrong. Please try refreshing the page or contact support if the problem persists.")}
               </p>
             </div>
           </div>
@@ -84,8 +87,8 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         <div className="min-h-screen bg-surface-app flex items-center justify-center">
           <div className="text-center">
             <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-accent border-r-transparent align-[-0.125em] motion-reduce:animate-[spin_1.5s_linear_infinite]"></div>
-            <div className="mt-4 text-lg font-medium text-ink-primary">Redirecting...</div>
-            <div className="mt-2 text-sm text-ink-secondary">Taking you to the home page</div>
+            <div className="mt-4 text-lg font-medium text-ink-primary">{t("Redirecting...")}</div>
+            <div className="mt-2 text-sm text-ink-secondary">{t("Taking you to the home page")}</div>
           </div>
         </div>
       );

@@ -37,6 +37,15 @@ final class BankSms {
         return "refund".equals(detail) ? "expense" : kind;
     }
 
+    String cardLabel(boolean fa) {
+        // Only the directory name and the direction-specific card suffix are safe to display.
+        String label = fa ? institution.persianName : institution.displayName;
+        if (institution == BankDirectory.OTHER && "refund".equals(detail)) {
+            label = last4.isEmpty() ? "" : fa ? "کارت" : "Card";
+        }
+        return last4.isEmpty() ? label : label + " • " + last4;
+    }
+
     private static final Pattern SPACES = Pattern.compile("[ \\t]+");
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 

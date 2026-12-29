@@ -1,5 +1,8 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
+import { LanguageSelect } from "@/components/LanguageSelect";
+
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
@@ -12,6 +15,7 @@ import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { connectivity } from "@/lib/connectivity";
 
 export default function LoginPage() {
+  const { errorText, t } = useI18n();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -34,21 +38,21 @@ export default function LoginPage() {
     e.preventDefault();
     
     if (!username.trim() || !password.trim()) {
-      toast.error("Please enter your username and password.");
+      toast.error(t("Please enter your username and password."));
       return;
     }
 
     // Check if offline — re-probe first so a stale "offline" reading (e.g.
     // some VPN configurations) never blocks a login that would succeed.
     if (!isOnline && !(await connectivity.verify())) {
-      toast.error("You're offline. Please connect to the internet to log in.");
+      toast.error(t("You're offline. Please connect to the internet to log in."));
       return;
     }
 
     setIsLoading(true);
     try {
       await login(username.trim(), password);
-      toast.success("Welcome back!");
+      toast.success(t("Welcome back!"));
       router.push("/add");
     } catch (error: unknown) {
       const message = error instanceof ConvexError ? (error.data as { message: string }).message : error instanceof Error ? error.message : "Login failed. Please try again.";
@@ -56,9 +60,9 @@ export default function LoginPage() {
       // username and a wrong password, so we can't (and shouldn't) tell the
       // user which one it was — doing so lets anyone probe for valid accounts.
       if (message.toLowerCase().includes("invalid username or password")) {
-        toast.error("Invalid username or password. Please try again.");
+        toast.error(t("Invalid username or password. Please try again."));
       } else {
-        toast.error(message);
+        toast.error(errorText(message));
       }
     } finally {
       setIsLoading(false);
@@ -76,22 +80,23 @@ export default function LoginPage() {
         animate={{ opacity: 1, y: 0 }}
         className="max-w-md w-full space-y-8"
       >
+        <LanguageSelect compact />
         <div>
           <h2 className="mt-6 text-center text-3xl font-extrabold text-ink-primary">
-            Welcome Back
+            {t("Welcome Back")}
           </h2>
           {mounted && !isOnline && (
             <div className="mt-2 text-center text-sm text-sync-syncing bg-sync-syncing/10 p-2 rounded">
-              📱 Offline Mode - Using cached credentials
+              {t("📱 Offline Mode - Using cached credentials")}
             </div>
           )}
           <p className="mt-2 text-center text-sm text-ink-secondary">
-            New here?{" "}
+            {t("New here?")}{" "}
             <Link
               href="/register"
               className="font-medium text-ink-link hover:text-ink-link-hover"
             >
-              Create an account
+              {t("Create an account")}
             </Link>
           </p>
         </div>
@@ -100,7 +105,7 @@ export default function LoginPage() {
           <div className="rounded-md shadow-sm -space-y-px">
             <div>
               <label htmlFor="username" className="sr-only">
-                Username
+                {t("Username")}
               </label>
               <input
                 id="username"
@@ -108,7 +113,7 @@ export default function LoginPage() {
                 type="text"
                 required
                 className="appearance-none rounded-none relative block w-full px-3 py-2 border border-border-default placeholder-ink-tertiary text-ink-primary bg-surface-raised rounded-t-md focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent focus:z-10 sm:text-sm"
-                placeholder="Username"
+                placeholder={t("Username")}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 disabled={!mounted || isLoading}
@@ -116,7 +121,7 @@ export default function LoginPage() {
             </div>
             <div>
               <label htmlFor="password" className="sr-only">
-                Password
+                {t("Password")}
               </label>
               <input
                 id="password"
@@ -124,7 +129,7 @@ export default function LoginPage() {
                 type="password"
                 required
                 className="appearance-none rounded-none relative block w-full px-3 py-2 border border-border-default placeholder-ink-tertiary text-ink-primary bg-surface-raised rounded-b-md focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent focus:z-10 sm:text-sm"
-                placeholder="Password"
+                placeholder={t("Password")}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={!mounted || isLoading}
@@ -140,7 +145,7 @@ export default function LoginPage() {
               loading={isLoading}
               className="w-full"
             >
-              Sign in
+              {t("Sign in")}
             </Button>
           </div>
 
@@ -149,7 +154,7 @@ export default function LoginPage() {
               href="/forgot-password"
               className="font-medium text-ink-link hover:text-ink-link-hover text-sm"
             >
-              Forgot Password?
+              {t("Forgot Password?")}
             </Link>
           </div>
         </form>

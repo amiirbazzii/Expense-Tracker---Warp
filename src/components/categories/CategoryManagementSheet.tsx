@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Archive, ArchiveRestore, Trash2, Tag, ChevronDown, ChevronUp } from "lucide-react";
@@ -18,6 +19,7 @@ export function CategoryManagementSheet({
   onClose,
   type,
 }: CategoryManagementSheetProps) {
+  const { t } = useI18n();
   const [allCategories, setAllCategories] = useState<CategoryDoc[]>([]);
   const [archivedOpen, setArchivedOpen] = useState(false);
 
@@ -39,18 +41,18 @@ export function CategoryManagementSheet({
     try {
       const usageCount = localDataStore.getCategoryUsageCount(cat.name, type);
       if (!cat.isArchived && usageCount > 0) {
-        toast(`Archived "${cat.name}". It will remain in ${usageCount} transaction(s) but won't appear in new entries.`);
+        toast(t(`Archived "{name}". It will remain in {count} transaction(s) but won't appear in new entries.`, { name: cat.name, count: usageCount }));
       }
       if (cat.isArchived) {
         await localDataStore.unarchiveCategory(cat._id);
-        toast.success(`Unarchived "${cat.name}"`);
+        toast.success(t('Unarchived "{name}"', { name: cat.name }));
       } else {
         await localDataStore.archiveCategory(cat._id);
-        toast.success(`Archived "${cat.name}"`);
+        toast.success(t('Archived "{name}"', { name: cat.name }));
       }
       loadAllCategories();
     } catch (e) {
-      toast.error("Failed to update category.");
+      toast.error(t("Failed to update category."));
       console.error(e);
     }
   };
@@ -58,10 +60,10 @@ export function CategoryManagementSheet({
   const handleDelete = async (cat: CategoryDoc) => {
     try {
       await localDataStore.deleteCategory(cat._id);
-      toast.success(`Deleted "${cat.name}"`);
+      toast.success(t('Deleted "{name}"', { name: cat.name }));
       loadAllCategories();
     } catch (e) {
-      toast.error("Failed to delete category.");
+      toast.error(t("Failed to delete category."));
       console.error(e);
     }
   };
@@ -70,12 +72,12 @@ export function CategoryManagementSheet({
     <BottomSheet
       open={open}
       onClose={onClose}
-      title={`${type === "expense" ? "Expense" : "Income"} Categories`}
+      title={type === "expense" ? t("Expense Categories") : t("Income Categories")}
     >
       <div className="space-y-1">
         {active.length === 0 && archived.length === 0 && (
           <p className="text-center text-sm text-ink-secondary py-8">
-            No categories yet. They are created automatically when you add transactions.
+            {t("No categories yet. They are created automatically when you add transactions.")}
           </p>
         )}
 
@@ -95,7 +97,7 @@ export function CategoryManagementSheet({
               onClick={() => setArchivedOpen(!archivedOpen)}
               className="w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium text-ink-secondary hover:text-ink-primary rounded-lg hover:bg-surface-hover transition-colors"
             >
-              <span>Archived ({archived.length})</span>
+              <span>{t("Archived ({count})", { count: archived.length })}</span>
               {archivedOpen ? (
                 <ChevronUp className="h-4 w-4" />
               ) : (
@@ -142,6 +144,7 @@ function CategoryRow({
   onArchive: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useI18n();
   const usageCount = localDataStore.getCategoryUsageCount(category.name, type);
   const canDelete = usageCount === 0 && category.isArchived !== true;
 
@@ -166,7 +169,7 @@ function CategoryRow({
         </span>
         {usageCount > 0 && (
           <span className="text-xs text-ink-tertiary">
-            Used in {usageCount} transaction{usageCount !== 1 ? "s" : ""}
+            {t(usageCount === 1 ? "Used in {count} transaction" : "Used in {count} transactions", { count: usageCount })}
           </span>
         )}
       </div>
@@ -175,8 +178,8 @@ function CategoryRow({
         <button
           onClick={onArchive}
           className="p-2 rounded-lg text-ink-secondary hover:text-sync-syncing hover:bg-surface-hover transition-colors"
-          aria-label={category.isArchived ? "Unarchive" : "Archive"}
-          title={category.isArchived ? "Unarchive" : "Archive"}
+          aria-label={category.isArchived ? t("Unarchive") : t("Archive")}
+          title={category.isArchived ? t("Unarchive") : t("Archive")}
         >
           {category.isArchived ? (
             <ArchiveRestore size={16} />
@@ -189,8 +192,8 @@ function CategoryRow({
           <button
             onClick={onDelete}
             className="p-2 rounded-lg text-ink-secondary hover:text-danger-text hover:bg-surface-hover transition-colors"
-            aria-label="Delete"
-            title="Delete (not used in any transactions)"
+            aria-label={t("Delete")}
+            title={t("Delete (not used in any transactions)")}
           >
             <Trash2 size={16} />
           </button>

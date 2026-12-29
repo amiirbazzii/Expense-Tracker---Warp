@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -12,6 +13,7 @@ import { Button } from "@/components/Button";
 import { localDataStore } from "@/lib/store";
 
 export default function OnboardingPage() {
+  const { t } = useI18n();
   const { token } = useAuth();
   const router = useRouter();
   const [cardName, setCardName] = useState("");
@@ -33,7 +35,7 @@ export default function OnboardingPage() {
     e.preventDefault();
     
     if (cards.length === 0) {
-      toast.error("Please add at least one card to continue.");
+      toast.error(t("Please add at least one card to continue."));
       return;
     }
 
@@ -45,10 +47,10 @@ export default function OnboardingPage() {
         await localDataStore.addCard(cardName);
       }
 
-      toast.success("Your cards have been added successfully!");
+      toast.success(t("Your cards have been added successfully!"));
       router.push("/dashboard");
     } catch (error) {
-      toast.error("There was an error saving your cards. Please try again.");
+      toast.error(t("There was an error saving your cards. Please try again."));
     } finally {
       setIsSubmitting(false);
     }
@@ -65,7 +67,7 @@ export default function OnboardingPage() {
     <ProtectedRoute>
       <div className="min-h-screen bg-surface-page">
         <HeaderRow
-          left={<h1 className="text-xl font-bold text-ink-primary">Account Setup</h1>}
+          left={<h1 className="text-xl font-bold text-ink-primary">{t("Account Setup")}</h1>}
         />
         
         <div className="max-w-md mx-auto p-4 pt-[92px] pb-20">
@@ -77,10 +79,10 @@ export default function OnboardingPage() {
             <div className="text-center mb-6">
               <CreditCard className="mx-auto text-accent mb-4" size={48} />
               <h2 className="text-2xl font-bold text-ink-primary mb-2">
-                Add Your Cards
+                {t("Add Your Cards")}
               </h2>
               <p className="text-ink-secondary">
-                Add the cards you&apos;ll use to track your finances.
+                {t("Add the cards you'll use to track your finances.")}
               </p>
             </div>
 
@@ -88,7 +90,7 @@ export default function OnboardingPage() {
               {/* Card Input */}
               <div>
                 <label className="block text-sm font-medium text-ink-primary mb-2">
-                  Card Name
+                  {t("Card Name")}
                 </label>
                 <div className="flex space-x-2">
                   <input
@@ -97,7 +99,7 @@ export default function OnboardingPage() {
                     onChange={(e) => setCardName(e.target.value)}
                     onKeyPress={handleKeyPress}
                     className="flex-1 min-w-0 px-3 py-2 border border-border-default rounded-md focus:outline-none focus:ring-1 focus:ring-accent text-ink-primary bg-surface-raised focus:border-accent min-h-[44px] placeholder-ink-tertiary"
-                    placeholder="e.g., Chase Visa, Bank of America"
+                    placeholder={t("e.g., Chase Visa, Bank of America")}
                   />
                   <Button
                     type="button"
@@ -106,7 +108,7 @@ export default function OnboardingPage() {
                     buttonType="icon"
                     size="medium"
                     icon={<Plus />}
-                    aria-label="Add card"
+                    aria-label={t("Add card")}
                     className="shrink-0"
                   />
                 </div>
@@ -116,7 +118,7 @@ export default function OnboardingPage() {
               {cards.length > 0 && (
                 <div className="space-y-2">
                   <label className="block text-sm font-medium text-ink-primary">
-                    Your Cards ({cards.length})
+                    {t("Your Cards ({count})", { count: cards.length })}
                   </label>
                   <div className="space-y-2">
                     {cards.map((card, index) => (
@@ -153,7 +155,7 @@ export default function OnboardingPage() {
                   loading={isSubmitting}
                   className="w-full"
                 >
-                  Continue to Dashboard
+                  {t("Continue to Dashboard")}
                 </Button>
               </div>
             </form>

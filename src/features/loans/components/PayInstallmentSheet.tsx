@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import React, { useState, useEffect } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { CurrencyInput } from "@/components/CurrencyInput";
@@ -37,6 +38,7 @@ export function PayInstallmentSheet({
   loan,
   onPaid,
 }: PayInstallmentSheetProps) {
+  const { errorText, t } = useI18n();
   // All reference data comes from the reactive local store — the previous
   // Convex-query fallback stack changed the `cards` identity every time a
   // query resolved, which re-fired the prefill effect and wiped user input.
@@ -72,7 +74,7 @@ export function PayInstallmentSheet({
     if (!open || !loan) return;
     setAmount(String(loan.installmentAmount));
     setTitle(loan.name);
-    setCategory(["Installment"]);
+    setCategory([t("Installment")]);
     setDate(undefined);
     setPaidFor([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -98,7 +100,7 @@ export function PayInstallmentSheet({
     try {
       await localDataStore.addCategory(name);
     } catch {
-      toast.error("Failed to create category.");
+      toast.error(t("Failed to create category."));
     }
   };
 
@@ -113,7 +115,7 @@ export function PayInstallmentSheet({
     try {
       await localDataStore.addForValue(value);
     } catch {
-      toast.error("Failed to add 'for' value.");
+      toast.error(t("Failed to add 'for' value."));
     }
   };
 
@@ -127,15 +129,15 @@ export function PayInstallmentSheet({
 
     const parsedAmount = parseFloat(amount);
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      toast.error("Please enter a valid amount.");
+      toast.error(t("Please enter a valid amount."));
       return;
     }
     if (!cardId) {
-      toast.error("Please select a card.");
+      toast.error(t("Please select a card."));
       return;
     }
     if (category.length === 0) {
-      toast.error("Please select a category.");
+      toast.error(t("Please select a category."));
       return;
     }
 
@@ -155,25 +157,25 @@ export function PayInstallmentSheet({
 
       if (!paid) {
         toast.error(
-          "This month's installment can't be paid yet — pay earlier months first.",
+          t("This month's installment can't be paid yet — pay earlier months first."),
         );
         onClose();
         return;
       }
 
-      toast.success("Installment paid successfully!");
+      toast.success(t("Installment paid successfully!"));
       onPaid();
       onClose();
     } catch (err: any) {
       console.error("Failed to pay installment:", err);
-      toast.error(err?.message || "Failed to pay installment.");
+      toast.error(errorText(err?.message, t("Failed to pay installment.")));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <BottomSheet open={open} onClose={onClose} title="Pay Installment">
+    <BottomSheet open={open} onClose={onClose} title={t("Pay Installment")}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <CurrencyInput value={amount} onChangeValue={setAmount} required />
 
@@ -181,7 +183,7 @@ export function PayInstallmentSheet({
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Name"
+          placeholder={t("Name")}
           icon={Type}
           required
         />
@@ -212,7 +214,7 @@ export function PayInstallmentSheet({
             className="w-full bg-transparent outline-none text-ink-primary placeholder:text-ink-tertiary py-1 px-0 appearance-none font-normal"
             required
           >
-            <option value="" className="bg-surface-raised text-ink-primary">Select card</option>
+            <option value="" className="bg-surface-raised text-ink-primary">{t("Select card")}</option>
             {cards?.map((card) => (
               <option key={card._id} value={card._id} className="bg-surface-raised text-ink-primary">
                 {card.name}
@@ -224,32 +226,32 @@ export function PayInstallmentSheet({
         <SmartSelectInput
           icon={Tag}
           name="category"
-          label="Category *"
+          label={t("Category *")}
           multiple
           value={category}
           onChange={setCategory}
           fetchSuggestions={fetchCategorySuggestions}
           onCreateNew={handleCreateCategory}
           formatNewItem={capitalizeWords}
-          placeholder="Choose category"
+          placeholder={t("Choose category")}
         />
 
         <SmartSelectInput
           icon={User}
           name="for"
-          label="Paid For (Optional)"
+          label={t("Paid For (Optional)")}
           multiple={false}
           value={paidFor}
           onChange={setPaidFor}
           fetchSuggestions={fetchForSuggestions}
           onCreateNew={handleCreateForValue}
           formatNewItem={capitalizeWords}
-          placeholder="Who is this for"
-          rightText="Optional"
+          placeholder={t("Who is this for")}
+          rightText={t("Optional")}
         />
 
         <CustomDatePicker
-          label="Date *"
+          label={t("Date *")}
           value={format(date ?? today, "yyyy-MM-dd")}
           onChange={(day) => setDate(parseISO(day))}
         />
@@ -260,7 +262,7 @@ export function PayInstallmentSheet({
           disabled={isSubmitting || category.length === 0 || !cardId}
           loading={isSubmitting}
         >
-          Pay Installment
+          {t("Pay Installment")}
         </Button>
       </form>
     </BottomSheet>

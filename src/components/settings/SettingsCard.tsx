@@ -10,7 +10,7 @@ export function SettingsCard({ title, children }: SettingsCardProps) {
     <div className="bg-surface-app border border-border-subtle rounded-[16px] py-2 flex flex-col w-full">
       {/* Title */}
       <div className="flex px-4">
-        <p className="font-normal text-ink-secondary text-sm text-left">{title}</p>
+        <p className="font-normal text-ink-secondary text-sm text-start">{title}</p>
       </div>
 
       {/* Divider below title */}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useState } from "react";
 import { toast } from "sonner";
 import { localDataStore } from "@/lib/store";
@@ -13,6 +14,7 @@ interface UseCardActionsResult {
 }
 
 export function useCardActions(): UseCardActionsResult {
+  const { errorText, t } = useI18n();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const addCard = async (name: string) => {
@@ -20,9 +22,9 @@ export function useCardActions(): UseCardActionsResult {
     setIsSubmitting(true);
     try {
       await localDataStore.addCard(name.trim());
-      toast.success("Your card has been added.");
+      toast.success(t("Your card has been added."));
     } catch {
-      toast.error("There was an error adding your card. Please try again.");
+      toast.error(t("There was an error adding your card. Please try again."));
     } finally {
       setIsSubmitting(false);
     }
@@ -31,19 +33,19 @@ export function useCardActions(): UseCardActionsResult {
   const deleteCard = async (cardId: string) => {
     try {
       await localDataStore.deleteCard(cardId);
-      toast.success("The card has been deleted.");
+      toast.success(t("The card has been deleted."));
     } catch (error: unknown) {
       const message =
-        error instanceof Error ? error.message : "There was an error deleting the card.";
+        errorText(error instanceof Error ? error.message : undefined, t("There was an error deleting the card."));
       toast.error(message);
     }
   };
 
   const archiveCard = async (cardId: string) => {
     await localDataStore.archiveCard(cardId);
-    toast("Card archived", {
+    toast(t("Card archived"), {
       action: {
-        label: "Undo",
+        label: t("Undo"),
         onClick: () => localDataStore.unarchiveCard(cardId),
       },
       duration: 5000,

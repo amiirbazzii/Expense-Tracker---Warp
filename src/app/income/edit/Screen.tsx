@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { Suspense, useMemo, useCallback } from "react";
 import { motion } from "framer-motion";
 import AppHeader from "@/components/AppHeader";
@@ -12,6 +13,7 @@ import { IncomeFormFields } from "@/components/income/IncomeFormFields";
 // expenses/edit/Screen.tsx. Static route → precached → works offline.
 
 function EditIncomeContent() {
+  const { t } = useI18n();
   const id = useSearchParams().get("id") ?? undefined;
   const { income, categories, cards: localCards } = useLocalData();
 
@@ -46,7 +48,7 @@ function EditIncomeContent() {
 
   return (
     <div className="min-h-screen bg-surface-page">
-      <AppHeader title="Edit Income" />
+      <AppHeader title={t("Edit Income")} />
 
       <div className="max-w-md mx-auto p-4 pt-[92px] pb-20">
         <motion.div
@@ -56,10 +58,10 @@ function EditIncomeContent() {
         >
           <div className="mb-4">
             <h2 className="text-lg font-semibold text-ink-primary">
-              Edit Income Details
+              {t("Edit Income Details")}
             </h2>
             <p className="text-sm text-ink-secondary">
-              Make changes to your income record below.
+              {t("Make changes to your income record below.")}
             </p>
           </div>
           <IncomeFormFields
@@ -70,7 +72,7 @@ function EditIncomeContent() {
             isSubmitting={isSubmitting}
             activeCards={activeCards}
             catSuggestions={catSuggestions}
-            submitLabel="Update Income"
+            submitLabel={t("Update Income")}
           />
         </motion.div>
       </div>

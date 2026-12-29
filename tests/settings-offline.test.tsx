@@ -44,11 +44,14 @@ jest.mock("../src/contexts/AuthContext", () => ({
   useAuth: () => ({ token: "token-1", isOfflineMode: true }),
 }));
 
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { SettingsProvider, useSettings } from "../src/contexts/SettingsContext";
 import { mutationQueue } from "../src/lib/queue/MutationQueueManager";
-import { getLocalSettings } from "../src/lib/settings/localSettingsStore";
+import { LanguageSelect } from "@/components/LanguageSelect";
+import { LanguageWrapper } from "@/components/LanguageWrapper";
+import { useI18n } from "@/i18n/useI18n";
+import { getLocalSettings, saveLocalSettings } from "../src/lib/settings/localSettingsStore";
 
 let captured: ReturnType<typeof useSettings>;
 
@@ -144,5 +147,92 @@ describe("settings offline-first", () => {
     mount();
     await waitFor(() => expect(captured.isLoading).toBe(false));
     expect(captured.settings).toBeNull();
+  });
+});
+
+describe("language preference", () => {
+  function Example() {
+    const { t } = useI18n();
+    return <span>{t("Add Expense")}</span>;
+  }
+
+  function showSelector(compact = false) {
+    return render(
+      <SettingsProvider>
+        <LanguageWrapper>
+          <Probe />
+          <LanguageSelect compact={compact} />
+          <Example />
+          <input aria-label="Draft" />
+        </LanguageWrapper>
+      </SettingsProvider>,
+    );
+  }
+
+  beforeEach(() => {
+    const storage = new Map<string, string>();
+    jest.mocked(localStorage.getItem).mockImplementation(key => storage.get(key) ?? null);
+    jest.mocked(localStorage.setItem).mockImplementation((key, value) => {
+      storage.set(key, value);
+    });
+  });
+
+  afterEach(() => {
+    delete window.spendlySmsPort;
+    document.documentElement.removeAttribute("dir");
+    document.documentElement.removeAttribute("lang");
+    jest.mocked(localStorage.getItem).mockReset();
+    jest.mocked(localStorage.setItem).mockReset();
+  });
+
+  it("sends the active language to Android when the port connects and on subsequent switches", async () => {
+    localStorage.setItem("spendly-language", "fa");
+    showSelector(true);
+    await screen.findByText("ثبت هزینه");
+    const postMessage = jest.fn();
+    window.spendlySmsPort = { postMessage } as unknown as MessagePort;
+    window.dispatchEvent(new Event("spendly:sms-ready"));
+    expect(postMessage).toHaveBeenLastCalledWith(JSON.stringify({ action: "language", language: "fa" }));
+    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    expect(postMessage).toHaveBeenLastCalledWith(JSON.stringify({ action: "language", language: "en" }));
+  });
+
+  it("switches direction without discarding a draft and saves only the language change", async () => {
+    await saveLocalSettings({ language: "en", calendar: "jalali", currency: "IRR" });
+    const first = showSelector();
+    await screen.findByText("IRR");
+    fireEvent.change(screen.getByLabelText("Draft"), { target: { value: "Payment" } });
+    fireEvent.click(screen.getByRole("button", { name: "فارسی" }));
+    await screen.findByText("ثبت هزینه");
+    expect(document.documentElement).toHaveAttribute("lang", "fa");
+    expect(document.documentElement).toHaveAttribute("dir", "rtl");
+    expect(screen.getByLabelText("Draft")).toHaveValue("Payment");
+    expect(await getLocalSettings()).toMatchObject({ language: "fa", calendar: "jalali", currency: "IRR" });
+    await waitFor(() => expect(mockDrainNow).toHaveBeenCalled());
+    expect((await mutationQueue.getAll())[0].payload).toEqual({ token: "token-1", language: "fa" });
+    first.unmount();
+
+    localStorage.setItem("spendly-language", "en");
+    showSelector();
+    await screen.findByText("ثبت هزینه");
+    expect(screen.getByRole("button", { name: "فارسی" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    await screen.findByText("Add Expense");
+    expect(document.documentElement).toHaveAttribute("dir", "ltr");
+    expect(document.documentElement).toHaveAttribute("lang", "en");
+  });
+
+  it("remembers a login-page choice locally and carries it into a new account's first write", async () => {
+    const guest = showSelector(true);
+    await screen.findByText("none");
+    fireEvent.click(screen.getByRole("button", { name: "فارسی" }));
+    expect(screen.getByText("ثبت هزینه")).toBeInTheDocument();
+    expect(await mutationQueue.getAll()).toHaveLength(0);
+    guest.unmount();
+    showSelector();
+    await screen.findByText("none");
+    expect(screen.getByText("ثبت هزینه")).toBeInTheDocument();
+    await act(async () => captured.updateSettings({ currency: "EUR" }));
+    expect(await getLocalSettings()).toMatchObject({ currency: "EUR", language: "fa" });
   });
 });

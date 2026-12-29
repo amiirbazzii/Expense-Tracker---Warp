@@ -1,11 +1,11 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { Button } from "@/components/Button";
 import { navigate } from "@/lib/appNavigation";
 import { motion } from "framer-motion";
 import { useSettings } from "@/contexts/SettingsContext";
 import { calendarMonth } from "@/lib/calendarMonth";
-import { formatDate } from "@/lib/formatters";
 import { periods } from "@/features/dashboard/filters";
 import { BottomNav } from "@/components/BottomNav";
 import AppHeader from "@/components/AppHeader";
@@ -30,6 +30,7 @@ import { useDashboardFilters } from "@/hooks/useDashboardFilters";
 import { useDashboardDerivedData } from "@/hooks/useDashboardDerivedData";
 
 export default function DashboardPage() {
+  const { digits, formatDate, language, t } = useI18n();
   const { settings } = useSettings();
   const calendar = settings?.calendar ?? "gregorian";
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
@@ -60,8 +61,8 @@ export default function DashboardPage() {
   const monthly =
     datePreset === "thisMonth" || datePreset === "lastMonth" || datePreset === "month";
   const viewed = useMemo(
-    () => calendarMonth(monthly && datePreset !== "thisMonth" ? range.start : today, calendar),
-    [monthly, datePreset, range.start, today, calendar],
+    () => calendarMonth(monthly && datePreset !== "thisMonth" ? range.start : today, calendar, 0, language),
+    [monthly, datePreset, range.start, today, calendar, language],
   );
 
   const {
@@ -90,7 +91,7 @@ export default function DashboardPage() {
         <AppHeader
           right={
             <Button variant="secondary" size="small" onClick={() => navigate("/ask-ai")}>
-              Ask AI
+              {t("Ask AI")}
             </Button>
           }
         />
@@ -109,14 +110,14 @@ export default function DashboardPage() {
                   year={viewed.year}
                   onNextMonth={() => changeMonth(1)}
                   onPreviousMonth={() => changeMonth(-1)}
-                  subtitle="Monthly Summary"
+                  subtitle={t("Monthly Summary")}
                   isMainTitle
                   isLoading={isLoading}
                 />
               ) : (
                 <div className="mb-4 text-center">
                   <h1 className="text-xl font-bold text-ink-primary">
-                    {datePreset === "custom" ? "Custom period" : periods[datePreset]}
+                    {datePreset === "custom" ? t("Custom period") : t(periods[datePreset])}
                   </h1>
                   {datePreset !== "allTime" && (
                     <p className="text-sm text-ink-secondary">
@@ -150,12 +151,12 @@ export default function DashboardPage() {
                         : "border-border-default bg-surface-raised text-ink-secondary"
                     }`}
                   >
-                    <SlidersHorizontal size={14} /> Filter{hasActiveFilters && ` (${activeCount})`}
+                    <SlidersHorizontal size={14} />  {t("Filter")}{hasActiveFilters && ` (${digits(activeCount)})`}
                   </button>
                   {hasActiveFilters && (
                     <button
                       type="button"
-                      aria-label="Clear filters"
+                      aria-label={t("Clear filters")}
                       onClick={clearFilters}
                       className="rounded-full p-2 text-ink-secondary hover:bg-surface-hover"
                     >
@@ -200,17 +201,17 @@ export default function DashboardPage() {
               // being broken rather than as an empty result.
               <div className="px-4 py-10 text-center">
                 <p className="text-sm font-medium text-ink-primary">
-                  No {mode === "income" ? "income" : "expenses"} match these filters
+                  {mode === "income" ? t("No income match these filters") : t("No expenses match these filters")}
                 </p>
                 <p className="mt-1 text-sm text-ink-secondary">
-                  Try a different search or time period.
+                  {t("Try a different search or time period.")}
                 </p>
                 <button
                   type="button"
                   onClick={clearFilters}
                   className="mt-4 text-sm font-medium text-ink-link underline underline-offset-4 hover:text-ink-link-hover"
                 >
-                  Clear filters
+                  {t("Clear filters")}
                 </button>
               </div>
             ) : null}

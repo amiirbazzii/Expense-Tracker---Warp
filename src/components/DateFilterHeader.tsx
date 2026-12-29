@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/Button";
 
@@ -24,6 +25,7 @@ export function DateFilterHeader({
   isMainTitle = false,
   isLoading = false
 }: DateFilterHeaderProps) {
+  const { t } = useI18n();
   const containerClasses = "flex items-center justify-between mb-4";
   const titleClasses = isMainTitle
     ? "text-xl font-bold text-ink-primary text-center"
@@ -38,7 +40,7 @@ export function DateFilterHeader({
       <Button
         buttonType="icon"
         size="medium"
-        aria-label="Previous month"
+        aria-label={t("Previous month")}
         onClick={onPreviousMonth}
         loading={isLoading}
         disabled={isLoading}
@@ -56,7 +58,7 @@ export function DateFilterHeader({
       <Button
         buttonType="icon"
         size="medium"
-        aria-label="Next month"
+        aria-label={t("Next month")}
         onClick={onNextMonth}
         loading={isLoading}
         disabled={isLoading}

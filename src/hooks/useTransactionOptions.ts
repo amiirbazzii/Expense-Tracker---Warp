@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useMemo, useCallback } from "react";
 import { toast } from "sonner";
 import { useLocalData } from "@/hooks/useLocalData";
@@ -7,6 +8,7 @@ import { localDataStore } from "@/lib/store";
 
 // Both the Add page and notification reviews use the same offline choices.
 export function useTransactionOptions() {
+  const { t } = useI18n();
   const { isLoading, categories, forValues, cards: localCards, expenses: localExpenses, income: localIncome } =
     useLocalData();
 
@@ -38,19 +40,19 @@ export function useTransactionOptions() {
     try {
       await localDataStore.addCategory(name);
     } catch (e) {
-      toast.error("Failed to create category.");
+      toast.error(t("Failed to create category."));
       console.error(e);
     }
-  }, []);
+  }, [t]);
 
   const createIncomeCategory = useCallback(async (name: string) => {
     try {
       await localDataStore.addCategory(name, "income");
     } catch (e) {
-      toast.error("Failed to create income category.");
+      toast.error(t("Failed to create income category."));
       console.error(e);
     }
-  }, []);
+  }, [t]);
 
   const forSuggestions = useCallback(
     async (q: string) =>
@@ -64,10 +66,10 @@ export function useTransactionOptions() {
     try {
       await localDataStore.addForValue(value);
     } catch (e) {
-      toast.error("Failed to add 'for' value.");
+      toast.error(t("Failed to add 'for' value."));
       console.error(e);
     }
-  }, []);
+  }, [t]);
 
   const incomeCatSuggestions = useCallback(
     async (q: string) =>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { format } from "date-fns";
 import { PencilLine, Tag, User, Settings2 } from "lucide-react";
 import { SmartSelectInput } from "@/components/SmartSelectInput";
@@ -52,10 +53,11 @@ export function ExpenseFormFields({
   link,
   onManageCategories,
 }: ExpenseFormFieldsProps) {
+  const { t } = useI18n();
   return (
     <form onSubmit={onSubmit} className={review ? "space-y-3" : "space-y-4"}>
       <CurrencyInput
-        aria-label="Amount"
+        aria-label={t("Amount")}
         value={form.amount}
         onChangeValue={(v) => setField("amount", v)}
         required
@@ -66,13 +68,13 @@ export function ExpenseFormFields({
           value={form.title}
           onChange={(e) => setField("title", e.target.value)}
           className={`w-full bg-transparent outline-none placeholder:text-ink-secondary ${form.title ? 'font-medium text-ink-primary' : 'font-normal text-ink-primary'}`}
-          aria-label="Title"
-          placeholder={review ? "Add a title" : "Lunch, Gas, etc."}
+          aria-label={t("Title")}
+          placeholder={review ? t("Add a title") : t("Lunch, Gas, etc.")}
           required
         />
       </InputContainer>
       <CardSelect
-        label={link ? "Refund destination card" : undefined}
+        label={link ? t("Refund destination card") : undefined}
         value={form.cardId}
         cards={activeCards}
         onChange={(v) => setField("cardId", v)}
@@ -83,21 +85,21 @@ export function ExpenseFormFields({
         icon={Tag}
         name={review ? "review-category" : "category"}
         suggestOnFocus={review}
-        label="Categories *"
+        label={t("Categories *")}
         multiple
         value={form.category}
         onChange={(v) => setField("category", v)}
         fetchSuggestions={catSuggestions}
         onCreateNew={createCategory}
         formatNewItem={capitalizeWords}
-        placeholder="Select or add categories"
+        placeholder={t("Select or add categories")}
         rightIcon={
           onManageCategories ? (
             <button
               type="button"
               onClick={onManageCategories}
               className="p-1.5 rounded-lg text-ink-tertiary hover:text-ink-primary hover:bg-surface-hover transition-colors"
-              aria-label="Manage categories"
+              aria-label={t("Manage categories")}
             >
               <Settings2 size={16} />
             </button>
@@ -108,19 +110,19 @@ export function ExpenseFormFields({
         icon={User}
         name={review ? "review-for" : "for"}
         suggestOnFocus={review}
-        label="For (Optional)"
+        label={t("For (Optional)")}
         multiple={false}
         value={form.for}
         onChange={(v) => setField("for", v)}
         fetchSuggestions={forSuggestions}
         onCreateNew={createForValue}
         formatNewItem={capitalizeWords}
-        placeholder={review ? "Who is this for?" : "Select or add a person"}
-        rightText="Optional"
+        placeholder={review ? t("Who is this for?") : t("Select or add a person")}
+        rightText={t("Optional")}
       />
       </>}
       <CustomDatePicker
-        label="Date *"
+        label={t("Date *")}
         value={format(form.date, "yyyy-MM-dd")}
         onChange={onDateChange}
       />

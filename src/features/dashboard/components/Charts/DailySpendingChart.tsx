@@ -1,12 +1,12 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { parseISO } from "date-fns";
 import { Line } from 'react-chartjs-2';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler, Chart } from 'chart.js';
 import { motion } from "framer-motion";
 import { useSettings } from "@/contexts/SettingsContext";
-import { formatCurrency, formatDate } from "@/lib/formatters";
 import { CHART_AXIS, CHART_MUTED, CHART_GRADIENT_END } from "@/lib/design/chartColors";
 
 interface DailySpendingChartProps {
@@ -17,6 +17,7 @@ interface DailySpendingChartProps {
 }
 
 export function DailySpendingChart({ dailyTotals, mode = 'expenses', title, _color }: DailySpendingChartProps) {
+  const { formatCurrency, formatDate, t } = useI18n();
   const [isMounted, setIsMounted] = useState(false);
   const { settings } = useSettings();
   const chartRef = useRef<any>(null);
@@ -60,8 +61,8 @@ export function DailySpendingChart({ dailyTotals, mode = 'expenses', title, _col
   }, [dailyTotals]);
 
   const labels = useMemo(() =>
-    entries.map(([date]) => formatDate(date, settings?.calendar ?? 'gregorian', 'yyyy/MM/dd')),
-    [entries, settings]
+    entries.map(([date]) => formatDate(date, settings?.calendar ?? "gregorian", 'yyyy/MM/dd')),
+    [entries, settings, formatDate]
   );
 
   const values = useMemo(() => entries.map(([, v]) => v), [entries]);
@@ -78,7 +79,7 @@ export function DailySpendingChart({ dailyTotals, mode = 'expenses', title, _col
     labels,
     datasets: [
       {
-        label: mode === 'income' ? 'Daily Income' : 'Daily Expenses',
+        label: mode === 'income' ? t("Daily Income") : t("Daily Expenses"),
         data: values,
         borderColor: CHART_AXIS,
         borderWidth: 3,
@@ -184,7 +185,7 @@ export function DailySpendingChart({ dailyTotals, mode = 'expenses', title, _col
       const value = elem.$context?.parsed?.y ?? chart.data.datasets[0].data[dataIndex];
 
       const inner = tooltipEl.querySelector('.tooltip-inner');
-      const formatted = settings ? formatCurrency(value, settings.currency) : `$${value.toFixed(0)}`;
+      const formatted = formatCurrency(value, settings?.currency ?? "USD");
       const dateLabel = chart.data.labels[dataIndex];
 
       // Create tooltip content with date above value.

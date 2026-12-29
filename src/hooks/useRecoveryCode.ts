@@ -1,3 +1,4 @@
+import { useI18n } from "@/i18n/useI18n";
 import { useState, useCallback, useMemo } from 'react';
 import { useMutation } from 'convex/react';
 import { api } from '../../convex/_generated/api';
@@ -21,6 +22,7 @@ interface UseRecoveryCodeReturn {
 }
 
 export const useRecoveryCode = (): UseRecoveryCodeReturn => {
+  const { errorText, t } = useI18n();
   const { token } = useAuth();
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedCode, setGeneratedCode] = useState<string | null>(null);
@@ -40,7 +42,7 @@ export const useRecoveryCode = (): UseRecoveryCodeReturn => {
     // Needs the server. Offline, the Convex client would queue the call and
     // never settle it, leaving "Generating…" on screen indefinitely.
     if (!connectivity.isOnline && !(await connectivity.verify())) {
-      toast.error("You're offline. Connect to the internet to generate a recovery code.");
+      toast.error(t("You're offline. Connect to the internet to generate a recovery code."));
       return;
     }
 
@@ -49,24 +51,24 @@ export const useRecoveryCode = (): UseRecoveryCodeReturn => {
       const result = await generateRecoveryMutation({ token });
       setGeneratedCode(result.recoveryCode);
       setIsModalOpen(true);
-      toast.success("Recovery code generated successfully!");
+      toast.success(t("Recovery code generated successfully!"));
     } catch (error: any) {
-      toast.error(error.message || "Failed to generate recovery code");
+      toast.error(errorText(error.message, t("Failed to generate recovery code")));
     } finally {
       setIsGenerating(false);
     }
-  }, [token, generateRecoveryMutation, isGenerating]);
+  }, [token, generateRecoveryMutation, isGenerating, t, errorText]);
 
   const copyCode = useCallback(async () => {
     if (!generatedCode || isCopied) return;
     
     const success = await copyText(generatedCode);
     if (success) {
-      toast.success("Recovery code copied to clipboard!");
+      toast.success(t("Recovery code copied to clipboard!"));
     } else {
-      toast.error(clipboardError?.message || "Failed to copy to clipboard");
+      toast.error(errorText(clipboardError?.message, t("Failed to copy to clipboard")));
     }
-  }, [generatedCode, isCopied, copyText, clipboardError]);
+  }, [generatedCode, isCopied, copyText, clipboardError, t, errorText]);
 
   const toggleCodeVisibility = useCallback(() => {
     setIsCodeVisible(prev => !prev);
@@ -80,9 +82,7 @@ export const useRecoveryCode = (): UseRecoveryCodeReturn => {
   }, []);
 
   // Memoized computed values
-  const statusText = useMemo(() => {
-    return "Generate a recovery code for password reset";
-  }, []);
+  const statusText = t("Generate a recovery code for password reset");
 
   const maskedCode = useMemo(() => {
     return isCodeVisible ? (generatedCode || "") : "••••-••••-••";

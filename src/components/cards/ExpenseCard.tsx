@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { navigate } from "@/lib/appNavigation";
@@ -12,7 +13,6 @@ import {
 } from "lucide-react";
 import type { ExpenseDoc } from "@/lib/store";
 import { useSettings } from "@/contexts/SettingsContext";
-import { formatCurrency, formatDate } from "@/lib/formatters";
 import { DropdownMenu } from "@/components/DropdownMenu";
 import { TransactionBalanceMenuRow } from "@/components/cards/TransactionBalanceMenuRow";
 
@@ -35,6 +35,7 @@ export function ExpenseCard({
   status,
   hideTags,
 }: ExpenseCardProps) {
+  const { formatCurrency, formatTransactionDate, t } = useI18n();
   const { settings } = useSettings();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -81,7 +82,7 @@ export function ExpenseCard({
   const hasTransactionBalance = expense.balanceAfterTransaction !== undefined;
   const transactionActionPadding = hasTransactionBalance
     ? "px-4"
-    : "pl-4 pr-7";
+    : "ps-4 pe-7";
 
   return (
     <motion.div
@@ -98,8 +99,9 @@ export function ExpenseCard({
           {/* Title row with price at the end */}
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0 flex-1">
-              <h3 className="text-base leading-6 font-semibold text-ink-primary truncate pr-2">
-                {refund && expense.title !== "Refund" ? "Refund · " : ""}{expense.title}
+              <h3 className="text-base leading-6 font-semibold text-ink-primary truncate pe-2">
+                {refund && expense.title !== "Refund" && t("Refund") + " · "}
+                <bdi>{refund && expense.title === "Refund" ? t("Refund") : expense.title}</bdi>
               </h3>
               {status && (
                 <span
@@ -108,28 +110,24 @@ export function ExpenseCard({
                       : "bg-danger-surface text-danger-text"
                     }`}
                 >
-                  {status}
+                  {status === "pending" ? t("pending") : t("failed")}
                 </span>
               )}
             </div>
-            <p className={`text-[16px] leading-5 font-semibold whitespace-nowrap ${refund ? "text-ink-success" : "text-danger-text"}`}>
-              {expense.refundedAmount ? "Net " : refund ? "+" : "-"}
-              {settings
-                ? formatCurrency(amount, settings.currency)
-                : amount.toFixed(2)}
+            <p dir="ltr" className={`text-[16px] leading-5 font-semibold whitespace-nowrap ${refund ? "text-ink-success" : "text-danger-text"}`}>
+              {expense.refundedAmount ? t("Net") + " " : refund ? "+" : "-"}
+              {formatCurrency(amount, settings?.currency ?? "USD")}
             </p>
           </div>{" "}
           <div className="mt-1.5 flex items-center gap-4 text-[13px] leading-5 text-ink-secondary">
             <span className="inline-flex items-center min-w-0">
-              <CreditCard className="w-[14px] h-[14px] mr-1.5 text-ink-tertiary" />
+              <CreditCard className="w-[14px] h-[14px] me-1.5 text-ink-tertiary" />
               <span className="truncate">{cardName}</span>
             </span>
             <span className="inline-flex items-center">
-              <Calendar className="w-[14px] h-[14px] mr-1.5 text-ink-tertiary" />
+              <Calendar className="w-[14px] h-[14px] me-1.5 text-ink-tertiary" />
               <span>
-                {settings
-                  ? formatDate(expense.date, settings.calendar, "yyyy ,d MMM")
-                  : new Date(expense.date).toLocaleDateString()}
+                {formatTransactionDate(expense.date, settings?.calendar ?? "gregorian")}
               </span>
             </span>
           </div>
@@ -154,7 +152,7 @@ export function ExpenseCard({
                       key={`for-${String(f)}`}
                       className="px-3 py-1 text-[12px] leading-5 font-medium rounded-lg bg-surface-sunken text-ink-secondary"
                     >
-                      {`for ${f}`}
+                      {t("for {person}", { person: String(f) })}
                     </span>
                   ))}
               </div>
@@ -166,28 +164,28 @@ export function ExpenseCard({
         {status === "failed" && onRetry && (
           <button
             onClick={handleRetry}
-            className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-ink-link hover:bg-surface-hover text-left`}
+            className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-ink-link hover:bg-surface-hover text-start`}
           >
-            <RefreshCw size={14} className="mr-2" />
-            Retry Sync
+            <RefreshCw size={14} className="me-2" />
+            {t("Retry Sync")}
           </button>
         )}
         {/* Pending rows stay editable offline; only rejected rows lose Edit. */}
         {status !== "failed" && (
           <button
             onClick={handleEdit}
-            className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-ink-primary hover:bg-surface-hover text-left`}
+            className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-ink-primary hover:bg-surface-hover text-start`}
           >
-            <Edit size={14} className="mr-2" />
-            Edit
+            <Edit size={14} className="me-2" />
+            {t("Edit")}
           </button>
         )}
         <button
           onClick={handleDelete}
-          className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-danger-text hover:bg-surface-hover text-left`}
+          className={`flex items-center w-full ${transactionActionPadding} py-2 text-sm text-danger-text hover:bg-surface-hover text-start`}
         >
-          <Trash2 size={14} className="mr-2" />
-          Delete
+          <Trash2 size={14} className="me-2" />
+          {t("Delete")}
         </button>
         <TransactionBalanceMenuRow
           balance={expense.balanceAfterTransaction}

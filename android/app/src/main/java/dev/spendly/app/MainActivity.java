@@ -212,11 +212,11 @@ public final class MainActivity extends Activity {
     private void offerUpdate() {
         if (!foreground || availableApk == 0) return;
         availableApk = 0;
-        new AlertDialog.Builder(this)
-            .setTitle("Android update available")
-            .setMessage("Install the latest Spendly APK to get the new Android features. Your current version will keep working offline.")
-            .setNegativeButton("Later", null)
-            .setPositiveButton("View release", (dialog, which) -> {
+        new AlertDialog.Builder(AppLanguage.localized(this))
+            .setTitle(R.string.update_title)
+            .setMessage(R.string.update_info)
+            .setNegativeButton(R.string.later, null)
+            .setPositiveButton(R.string.view_release, (dialog, which) -> {
                 Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(
                     "https://github.com/amiirbazzii/Expense-Tracker---Warp/releases/latest"));
                 try { startActivity(view); } catch (android.content.ActivityNotFoundException ignored) {}
@@ -263,6 +263,10 @@ public final class MainActivity extends Activity {
 
     private void handle(JSONObject message) throws JSONException {
         String action = message.getString("action");
+        if (action.equals("language")) {
+            if (AppLanguage.set(this, message.getString("language"))) alerts.refreshChannel();
+            return;
+        }
         if (action.equals("bars")) {
             String hex = message.getString("color");
             // CSS minification can shorten #ffffff to #fff.
@@ -311,13 +315,11 @@ public final class MainActivity extends Activity {
             case "enable":
                 if (!foreground || requesting != null) break;
                 // Confirm separately even if a different Spendly account granted the OS permission.
-                new AlertDialog.Builder(this)
-                    .setTitle("Review bank messages?")
-                    .setMessage("Spendly needs SMS access to find expenses and income in bank messages from the last 30 days. " +
-                        "Messages are checked on this phone. Only transactions you save sync to your account. " +
-                        "You can turn this off in Settings under Bank messages.")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Continue", (dialog, button) -> {
+                new AlertDialog.Builder(AppLanguage.localized(this))
+                    .setTitle(R.string.sms_title)
+                    .setMessage(R.string.sms_info)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.proceed, (dialog, button) -> {
                         if (!user.equals(account)) return;
                         requesting = user;
                         if (hasPermission()) finishRequest();
@@ -326,12 +328,11 @@ public final class MainActivity extends Activity {
                 break;
             case "alertsOn":
                 if (!foreground || !enabled(user) || requesting != null) break;
-                new AlertDialog.Builder(this)
-                    .setTitle("Notify me about bank messages?")
-                    .setMessage("Spendly will check new SMS on this phone, even when the app is closed. " +
-                        "Alerts hide the message, bank, card and amount. Only transactions you save enter your records.")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Allow alerts", (dialog, button) -> {
+                new AlertDialog.Builder(AppLanguage.localized(this))
+                    .setTitle(R.string.alerts_title)
+                    .setMessage(R.string.alerts_info)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.allow_alerts, (dialog, button) -> {
                         if (!user.equals(account) || !enabled(user)) return;
                         alerts.enable(user);
                         ArrayList<String> permissions = new ArrayList<>();

@@ -1,4 +1,6 @@
 "use client";
+import { translator } from "@/i18n/messages";
+import { useI18n } from "@/i18n/useI18n";
 import { reportExpenses } from "@/lib/refunds";
 import { MAX_INPUT } from "../../../convex/aiLimits";
 import AnswerText from "./AnswerText";
@@ -17,6 +19,10 @@ import { dataStore, idbReady } from "@/lib/storage/idb";
 import { pendingTurns, type Chat } from "@/features/ask-ai/answer";
 import { ConnectionError, requestAnswer } from "@/features/ask-ai/request";
 
+// Keep Persian follow-ups in Persian even when the app UI is English.
+const persian = translator("fa");
+const hasPersian = (text: string) => /[\u0600-\u06ff]/.test(text);
+
 export default function Page() {
   const { user, token } = useAuth();
   return (
@@ -26,18 +32,13 @@ export default function Page() {
   );
 }
 
-function time(at: number) {
-  return (
-    <time className="block mt-1 text-xs opacity-60">
-      {new Date(at).toLocaleTimeString("en-GB", {
-        hour: "2-digit",
-        minute: "2-digit",
-      })}
-    </time>
-  );
+function MessageTime({ at }: { at: number }) {
+  const { formatTime } = useI18n();
+  return <time className="block mt-1 text-xs opacity-60">{formatTime(at)}</time>;
 }
 
 function Conversation({ owner, token }: { owner: string; token: string }) {
+  const { digits, formatDate, formatTime, t } = useI18n();
   const { settings, isLoading: loadingSettings } = useSettings();
   const data = useLocalData();
   const request = useRef<AbortController | null>(null);
@@ -109,11 +110,11 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
       setHistory(sorted);
       if (recent) await dataStore.setItem(key, sorted);
     }
-    restore().catch(() => setError("Could not load local history."));
+    restore().catch(() => setError(t("Could not load local history.")));
     return () => {
       mounted = false;
     };
-  }, [key, recent]);
+  }, [key, recent, t]);
   useLayoutEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [active, sending, error]);
@@ -129,7 +130,7 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
     const question = draft.trim();
     if (!question || sending || loadingSettings || data.isLoading) return;
     composer.current?.focus({ preventScroll: true });
-    const fa = /[\u0600-\u06ff]/.test(question) || settings?.language === "fa";
+    const reply = hasPersian(question) ? persian.t : t;
     const controller = new AbortController();
     request.current = controller;
     const sent = Date.now();
@@ -167,11 +168,11 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
       setHistory(next);
       // Neither local persistence nor server sync should delay the next send.
       void idbReady.then(() => dataStore.setItem(key, next)).catch(() => {
-        if (request.current === controller) setError("Could not save on this device.");
+        if (request.current === controller) setError(t("Could not save on this device."));
       });
       void save({ token, chatId: chat.chatId, turns: synced }).catch(() => {
         if (request.current === controller) {
-          setError(fa ? "گفت‌وگو با سرور همگام نشد." : "Could not sync this chat.");
+          setError(reply("Could not sync this chat."));
         }
       });
     } catch (e) {
@@ -179,29 +180,20 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
       if (composer.current?.value.trim()) setFailedQuestion(question);
       else setDraft(draft);
       if (e instanceof ConnectionError) {
-        setError(fa
-          ? "اتصال اینترنت ضعیف یا قطع شده و هوش مصنوعی نتوانست به پیامت پاسخ بدهد. اتصال را بررسی کن و پیام را دوباره بفرست."
-          : "Your internet connection is weak or offline. Ask AI couldn’t answer your message. Check your connection and send it again.");
+        setError(reply("Your internet connection is weak or offline. Ask AI couldn’t answer your message. Check your connection and send it again."));
         return;
       }
       if (e instanceof ConvexError && e.data?.code === "HOURLY_LIMIT") {
-        const retry = new Date(e.data.retryAt).toLocaleTimeString("en-GB");
-        setError(
-          fa
-            ? "سقف ۱۰ سؤال در ۶۰ دقیقه پر شده. از ساعت " +
-                retry +
-                " دوباره امتحان کن."
-            : "You’ve reached 10 questions in 60 minutes. Try again at " +
-                retry +
-                ".",
-        );
+        setError(reply("You’ve reached 10 questions in 60 minutes. Try again at {time}.", {
+          time: formatTime(e.data.retryAt, true),
+        }));
         return;
       }
       setError(
         e instanceof ConvexError &&
           (e.data === "OPENROUTER_API_KEY" || e.data === "OpenRouter 401")
-          ? "Check OPENROUTER_API_KEY in Convex to enable Ask AI."
-          : fa ? "هوش مصنوعی نتوانست پاسخ بدهد. دوباره امتحان کن." : "Ask AI couldn’t answer. Please try again.",
+          ? t("Check OPENROUTER_API_KEY in Convex to enable Ask AI.")
+          : reply("Ask AI couldn’t answer. Please try again."),
       );
     } finally {
       setSending(undefined);
@@ -214,23 +206,22 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
       ? [...turns, sending]
       : turns;
   const clarifying = active?.turns.at(-1)?.pending;
-  const persian = settings?.language === "fa" || /[\u0600-\u06ff]/.test(active?.turns.at(-1)?.question ?? "");
+  const promptText = hasPersian(active?.turns.at(-1)?.question ?? "") ? persian.t : t;
   const ready =
     !!draft.trim() && !sending && !loadingSettings && !data.isLoading;
   return (
     <main
       ref={chatView}
       className={`${styles.viewport} flex flex-col pt-[69px] bg-surface-app text-ink-primary`}
-      dir="ltr"
     >
       <AppHeader
-        title="Ask AI"
+        title={t("Ask AI")}
         right={
           <div className="flex">
             <button
               className="grid place-items-center size-11"
               disabled={!!sending}
-              aria-label="Chat history"
+              aria-label={t("Chat history")}
               onClick={() => setOpen(true)}
             >
               <History size={21} />
@@ -238,7 +229,7 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
             <button
               className="grid place-items-center size-11"
               disabled={!!sending}
-              aria-label="New chat"
+              aria-label={t("New chat")}
               onClick={() => select()}
             >
               <Plus size={23} />
@@ -262,14 +253,11 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
           {!active && !sending && (
             <div className="pt-[22vh] text-center space-y-3">
               <BotMessageSquare className="mx-auto" size={28} />
-              <h2 className="font-bold text-lg">Ask AI</h2>
-              {(persian ? [
-                "این ماه نسبت به ماه قبل چقدر بیشتر خرج کردم؟",
-                "اگه این ماه هزینه رستورانم رو نصف کنم چقدر پس‌انداز می‌کنم؟",
-              ] : [
-                "How did my spending change this month vs last month?",
-                "What if I halved my restaurant spending this month?",
-              ]).map(example => (
+              <h2 className="font-bold text-lg">{t("Ask AI")}</h2>
+              {[
+                t("How did my spending change this month vs last month?"),
+                t("What if I halved my restaurant spending this month?"),
+              ].map(example => (
                 <button
                   key={example}
                   dir="auto"
@@ -281,31 +269,31 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
               ))}
             </div>
           )}
-          {visibleTurns.map((t) => (
-            <div key={t.sent} className={`space-y-8 ${styles.arrive}`}>
-              <div className="ml-auto w-fit max-w-[77%] bg-[#121212] text-white rounded px-4 pt-4 pb-2">
-                <p dir="auto">{t.question}</p>
-                {time(t.sent)}
+          {visibleTurns.map((turn) => (
+            <div key={turn.sent} className={`space-y-8 ${styles.arrive}`}>
+              <div className="ms-auto w-fit max-w-[77%] bg-[#121212] text-white rounded px-4 pt-4 pb-2">
+                <p dir="auto">{turn.question}</p>
+                <MessageTime at={turn.sent} />
               </div>
-              <div className="border-l border-dashed border-border-default pl-4 max-w-[85%] space-y-2">
+              <div className="border-s border-dashed border-border-default ps-4 max-w-[85%] space-y-2">
                 <div className="flex gap-1.5 items-center text-xs font-bold">
                   <BotMessageSquare size={16} />
-                  {t.pending ? (/[\u0600-\u06ff]/.test(t.answer) ? "یه سؤال کوتاه" : "Quick question") : "AI Answer"}
+                  {turn.pending ? (hasPersian(turn.answer) ? persian.t : t)("Quick question") : t("AI Answer")}
                 </div>
-                {t.received ? (
+                {turn.received ? (
                   <>
                     <div className={styles.arrive}>
-                      {t.pending ? (
-                        <p dir="auto" className="whitespace-pre-line">{t.answer}</p>
+                      {turn.pending ? (
+                        <p dir="auto" className="whitespace-pre-line">{turn.answer}</p>
                       ) : (
-                        <AnswerText answer={t.answer} />
+                        <AnswerText answer={turn.answer} />
                       )}
                     </div>
-                    {time(t.received)}
+                    <MessageTime at={turn.received} />
                   </>
                 ) : (
                   <div role="status" className={styles.typing}>
-                    <span className="sr-only">Thinking…</span>
+                    <span className="sr-only">{t("Thinking…")}</span>
                     <i />
                     <i />
                     <i />
@@ -329,11 +317,11 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
         }}
         className="shrink-0 border-t border-border-subtle bg-surface-app pb-[max(12px,env(safe-area-inset-bottom))]"
       >
-        <div className="flex items-center max-w-md mx-auto pl-6 pr-3 py-1">
+        <div className="flex items-center max-w-md mx-auto ps-6 pe-3 py-1">
           <input
             ref={composer}
             dir="auto"
-            aria-label="Message"
+            aria-label={t("Message")}
             enterKeyHint="send"
             onKeyDown={(e) => {
               if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -343,7 +331,7 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
             value={draft}
             maxLength={MAX_INPUT}
             onChange={(e) => setDraft(e.target.value.slice(0, MAX_INPUT))}
-            placeholder={clarifying ? (persian ? "جوابت رو اینجا بنویس…" : "Reply to clarify…") : (persian ? "سؤالت رو بنویس…" : "Type a message . . .")}
+            placeholder={promptText(clarifying ? "Reply to clarify…" : "Type a message . . .")}
             className="flex-1 min-w-0 bg-transparent text-base font-semibold placeholder:font-normal placeholder:text-ink-disabled outline-none py-3"
           />
           {draft.length >= MAX_INPUT - 50 && (
@@ -351,11 +339,11 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
               aria-live="polite"
               className="text-xs tabular-nums text-ink-secondary"
             >
-              {draft.length}/{MAX_INPUT}
+              {digits(draft.length)}/{digits(MAX_INPUT)}
             </span>
           )}
           <button
-            aria-label="Send"
+            aria-label={t("Send")}
             type="submit"
             onPointerDown={(e) => {
               // Keep the keyboard attached to the input through the tap.
@@ -371,26 +359,26 @@ function Conversation({ owner, token }: { owner: string; token: string }) {
       <BottomSheet
         open={open}
         onClose={() => setOpen(false)}
-        title="Chat history"
+        title={t("Chat history")}
       >
         <div className="max-h-[55dvh] overflow-y-auto">
           {!history.length && (
-            <p className="py-4 text-ink-secondary">No conversations yet</p>
+            <p className="py-4 text-ink-secondary">{t("No conversations yet")}</p>
           )}
           {history.map((c) => (
             <button
               key={c.chatId}
               onClick={() => select(c)}
-              className="w-full text-left border-b border-border-subtle py-3"
+              className="w-full text-start border-b border-border-subtle py-3"
             >
               <span dir="auto" className="block truncate">
                 {c.turns[0].question}
               </span>
               <span className="text-xs text-ink-secondary">
-                {new Date(c.updatedAt).toLocaleDateString()} ·{" "}
+                {formatDate(c.updatedAt, settings?.calendar ?? "gregorian")} ·{" "}
                 {recent?.some((r) => r.chatId === c.chatId)
-                  ? "Synced"
-                  : "On this device"}
+                  ? t("Synced")
+                  : t("On this device")}
               </span>
             </button>
           ))}

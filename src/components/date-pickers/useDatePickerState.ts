@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/i18n/useI18n";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { DateObject } from "react-multi-date-picker";
@@ -46,6 +47,7 @@ export function useDatePickerState(
   onChange: (date: string) => void,
   config: DatePickerConfig,
 ) {
+  const { digits } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   useAndroidBack(isOpen, () => setIsOpen(false));
   const [viewMode, setViewMode] = useState<ViewMode>("day");
@@ -62,14 +64,6 @@ export function useDatePickerState(
 
   const wrapperRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
-  const viewModeRef = useRef(viewMode);
-  const tempDateRef = useRef<DateObject | null>(null);
-  const currentDateRef = useRef(currentDate);
-
-  viewModeRef.current = viewMode;
-  tempDateRef.current = tempDate;
-  currentDateRef.current = currentDate;
-
   const { popoverStyle } = usePopoverPosition({
     isOpen,
     wrapperRef,
@@ -132,13 +126,13 @@ export function useDatePickerState(
 
   const step = useCallback(
     (direction: number) => {
-      const mode = viewModeRef.current;
+      const mode = viewMode;
       moveCalendar((date) => {
         if (mode === "day") date.add(direction, "month");
         else date.add(direction * (mode === "year" ? 12 : 1), "year");
       });
     },
-    [moveCalendar],
+    [moveCalendar, viewMode],
   );
 
   const goBack = useCallback(() => step(-1), [step]);
@@ -150,7 +144,7 @@ export function useDatePickerState(
   }, []);
 
   const handleConfirm = useCallback(() => {
-    const temporaryDate = tempDateRef.current;
+    const temporaryDate = tempDate;
     if (temporaryDate) {
       const gregorianDate = new DateObject(temporaryDate).convert(gregorian);
       const javaScriptDate = gregorianDate.toDate();
@@ -160,7 +154,7 @@ export function useDatePickerState(
       onChange(`${year}-${month}-${day}`);
     }
     setIsOpen(false);
-  }, [onChange]);
+  }, [onChange, tempDate]);
 
   const handleMonthYearChange = useCallback(
     (date: DateObject) => {
@@ -189,9 +183,9 @@ export function useDatePickerState(
   );
 
   const handleMapDays = useCallback(
-    ({ date, today, isSameDate }: MapDaysInput): MapDaysReturn | void => {
-      const temporaryDate = tempDateRef.current;
-      const current = currentDateRef.current;
+    ({ date, isSameDate }: MapDaysInput): MapDaysReturn | void => {
+      const temporaryDate = tempDate;
+      const current = currentDate;
       if (!current) return;
 
       const isSelected = temporaryDate != null && isSameDate(date, temporaryDate);
@@ -201,31 +195,31 @@ export function useDatePickerState(
         className: [
           `relative !h-9 !w-9 !flex !items-center !justify-center !rounded-xl ${config.fontClassName}`,
           isSelected ? "!bg-accent !text-accent-foreground !font-medium" : "",
-          !isInCurrentMonth && viewModeRef.current === "day" ? "!opacity-30" : "",
+          !isInCurrentMonth && viewMode === "day" ? "!opacity-30" : "",
         ]
           .filter(Boolean)
           .join(" "),
       };
     },
-    [config.fontClassName],
+    [config.fontClassName, tempDate, currentDate, viewMode],
   );
 
   const rangeText = useMemo(() => {
     if (viewMode === "day") {
-      return `${currentDate.format("MMMM")} ${currentDate.year}`;
+      return currentDate.format("MMMM YYYY");
     }
     if (viewMode === "month") {
-      return String(currentDate.year);
+      return currentDate.format("YYYY");
     }
     const decadeStart = Math.floor(currentDate.year / 12) * 12;
-    return `${decadeStart}-${decadeStart + 11}`;
-  }, [viewMode, currentDate]);
+    return digits(`${decadeStart}-${decadeStart + 11}`);
+  }, [viewMode, currentDate, digits]);
 
   const displayValue = useMemo(() => {
     if (!value) return "";
     if (!config.locale) return value;
     const gregorianDate = new DateObject({ date: value, calendar: gregorian });
-    return new DateObject(gregorianDate).convert(config.calendar).format(config.displayFormat);
+    return new DateObject(gregorianDate).convert(config.calendar, config.locale).format(config.displayFormat);
   }, [value, config.displayFormat, config.locale, config.calendar]);
 
   return {

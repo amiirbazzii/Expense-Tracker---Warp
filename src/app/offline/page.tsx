@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/i18n/useI18n";
 import { AutoRecover } from "./AutoRecover";
 
 /**
@@ -11,11 +14,8 @@ import { AutoRecover } from "./AutoRecover";
  * It deliberately links to /add: the app shell warm-up caches that route on
  * first launch, so the link works offline even when the current route didn't.
  */
-export const metadata = {
-  title: "Offline — Spendly",
-};
-
 export default function OfflinePage() {
+  const { t } = useI18n();
   return (
     <div className="min-h-screen bg-surface-page flex flex-col items-center justify-center p-6 text-center">
       {/* Plain <img>, deliberately: next/image serves via /_next/image, a
@@ -30,11 +30,10 @@ export default function OfflinePage() {
         className="mb-6 rounded-xl"
       />
       <h1 className="text-xl font-semibold text-ink-primary mb-2">
-        You&apos;re offline
+        {t("You're offline")}
       </h1>
       <p className="text-sm text-ink-secondary mb-6 max-w-xs">
-        This screen hasn&apos;t been saved for offline use yet. Your data is
-        safe on this device — head back to a saved screen to keep working.
+        {t("This screen hasn't been saved for offline use yet. Your data is safe on this device — head back to a saved screen to keep working.")}
       </p>
       {/* Plain anchor, not <Link>: a client-side hop does an RSC fetch that
           can fail and bounce straight back here. A document navigation goes
@@ -43,7 +42,7 @@ export default function OfflinePage() {
         href="/add"
         className="rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-accent-foreground hover:bg-accent-hover transition-colors"
       >
-        Go to the app
+        {t("Go to the app")}
       </a>
       <AutoRecover />
     </div>

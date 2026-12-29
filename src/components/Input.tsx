@@ -45,7 +45,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         <div
           className={`flex items-center w-full rounded-field transition-all duration-300 ${stateClasses[currentState]} ${className}`}>
           <div className="flex items-center w-full p-4">
-            {Icon && <Icon className="size-4 mr-2 shrink-0 text-ink-secondary" />}
+            {Icon && <Icon className="size-4 me-2 shrink-0 text-ink-secondary" />}
             <input
               type={type}
               className="w-full bg-transparent outline-none text-ink-primary placeholder:text-ink-secondary"
@@ -56,8 +56,8 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             />
           </div>
           {rightText && (
-            <div className="flex items-center pr-3">
-                <ChevronDown className="size-5 mr-1 text-ink-secondary" />
+            <div className="flex items-center pe-3">
+                <ChevronDown className="size-5 me-1 text-ink-secondary" />
                 <span className="text-ink-secondary whitespace-nowrap">{rightText}</span>
             </div>
           )}

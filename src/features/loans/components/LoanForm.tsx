@@ -1,5 +1,7 @@
 "use client";
 
+import { parseDigits } from "@/lib/formatters";
+import { useI18n } from "@/i18n/useI18n";
 import React, { useState, useEffect } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { CurrencyInput } from "@/components/CurrencyInput";
@@ -51,12 +53,26 @@ const emptyForm: LoanFormData = {
 };
 
 export function LoanForm({ open, onClose, onSubmit, editingLoan }: LoanFormProps) {
+  const { digits, errorText, t } = useI18n();
   const { settings } = useSettings();
-  const loanCalendar: LoanCalendar =
-    editingLoan?.calendar ?? settings?.calendar ?? "gregorian";
+  const loanCalendar: LoanCalendar = editingLoan?.calendar ?? settings?.calendar ?? "gregorian";
   const [form, setForm] = useState<LoanFormData>(emptyForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Native number inputs discard Persian digits in some browsers. Keep the
+  // form model in ASCII and validate ranges when submitting.
+  const integerField = (
+    field: "totalInstallments" | "paidInstallments" | "monthlyPaymentDay" | "startMonth" | "startYear",
+  ) => ({
+    type: "text",
+    inputMode: "numeric" as const,
+    value: digits(form[field]),
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      const value = parseDigits(event.target.value);
+      if (/^\d*$/.test(value)) setForm({ ...form, [field]: value });
+    },
+  });
 
   // Populate form when editing
   useEffect(() => {
@@ -89,9 +105,18 @@ export function LoanForm({ open, onClose, onSubmit, editingLoan }: LoanFormProps
     const monthlyPaymentDay = parseInt(form.monthlyPaymentDay, 10);
 
     // Validation
-    if (!name) { setError("Please enter a loan name."); return; }
-    if (isNaN(totalAmount) || totalAmount <= 0) { setError("Please enter a valid total amount."); return; }
-    if (isNaN(totalInstallments) || totalInstallments < 1) { setError("Please enter at least 1 installment."); return; }
+    if (!name) {
+      setError(t("Please enter a loan name."));
+      return;
+    }
+    if (isNaN(totalAmount) || totalAmount <= 0) {
+      setError(t("Please enter a valid total amount."));
+      return;
+    }
+    if (isNaN(totalInstallments) || totalInstallments < 1) {
+      setError(t("Please enter at least 1 installment."));
+      return;
+    }
     if (
       isNaN(paidInstallments) ||
       paidInstallments < 0 ||
@@ -100,14 +125,17 @@ export function LoanForm({ open, onClose, onSubmit, editingLoan }: LoanFormProps
     ) {
       setError(
         editingLoan
-          ? "Paid installments must be between 0 and total."
-          : "Paid installments must be between 0 and total - 1.",
+          ? t("Paid installments must be between 0 and total.")
+          : t("Paid installments must be between 0 and total - 1."),
       );
       return;
     }
-    if (isNaN(installmentAmount) || installmentAmount <= 0) { setError("Please enter a valid installment amount."); return; }
+    if (isNaN(installmentAmount) || installmentAmount <= 0) {
+      setError(t("Please enter a valid installment amount."));
+      return;
+    }
     if (isNaN(monthlyPaymentDay) || monthlyPaymentDay < 1 || monthlyPaymentDay > 31) {
-      setError("Payment day must be between 1 and 31.");
+      setError(t("Payment day must be between 1 and 31."));
       return;
     }
 
@@ -119,19 +147,15 @@ export function LoanForm({ open, onClose, onSubmit, editingLoan }: LoanFormProps
       startMonth = parseInt(form.startMonth, 10);
       startYear = parseInt(form.startYear, 10);
       if (isNaN(startMonth) || startMonth < 1 || startMonth > 12) {
-        setError("Start month must be between 1 and 12.");
+        setError(t("Start month must be between 1 and 12."));
         return;
       }
       if (isNaN(startYear)) {
-        setError("Please enter a valid start year.");
+        setError(t("Please enter a valid start year."));
         return;
       }
     } else {
-      ({ startMonth, startYear } = deriveStart(
-        new Date(),
-        paidInstallments,
-        calendar,
-      ));
+      ({ startMonth, startYear } = deriveStart(new Date(), paidInstallments, calendar));
     }
 
     setIsSubmitting(true);
@@ -149,19 +173,15 @@ export function LoanForm({ open, onClose, onSubmit, editingLoan }: LoanFormProps
       });
       setForm(emptyForm);
       onClose();
-    } catch (err: any) {
-      setError(err?.message || "Failed to save loan.");
+    } catch (err) {
+      setError(errorText(err instanceof Error ? err.message : undefined, t("Failed to save loan.")));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <BottomSheet
-      open={open}
-      onClose={onClose}
-      title={editingLoan ? "Edit Loan" : "Add New Loan"}
-    >
+    <BottomSheet open={open} onClose={onClose} title={editingLoan ? t("Edit Loan") : t("Add New Loan")}>
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <div className="text-sm text-danger bg-danger-subtle border border-danger-subtle rounded-lg px-3 py-2">
@@ -173,7 +193,7 @@ export function LoanForm({ open, onClose, onSubmit, editingLoan }: LoanFormProps
           type="text"
           value={form.name}
           onChange={(e) => setForm({ ...form, name: e.target.value })}
-          placeholder="Loan name"
+          placeholder={t("Loan name")}
           icon={Type}
           required
         />
@@ -181,46 +201,33 @@ export function LoanForm({ open, onClose, onSubmit, editingLoan }: LoanFormProps
         <CurrencyInput
           value={form.totalAmount}
           onChangeValue={(val) => setForm({ ...form, totalAmount: val })}
-          placeholder="Total loan amount"
+          placeholder={t("Total loan amount")}
           required
         />
 
-        <div className="grid grid-cols-2 gap-3">
-          <Input
-            type="number"
-            value={form.totalInstallments}
-            onChange={(e) => setForm({ ...form, totalInstallments: e.target.value })}
-            placeholder="Total installments"
-            icon={Hash}
-            min="1"
-            required
-          />
-          <Input
-            type="number"
-            value={form.paidInstallments}
-            onChange={(e) => setForm({ ...form, paidInstallments: e.target.value })}
-            placeholder="Already paid"
-            icon={Hash}
-            min="0"
-          />
+        <div className="grid grid-cols-2 items-end gap-3">
+          <label className="min-w-0">
+            <span className="mb-1.5 block text-sm text-ink-secondary">{t("Total installments")}</span>
+            <Input {...integerField("totalInstallments")} icon={Hash} required />
+          </label>
+          <label className="min-w-0">
+            <span className="mb-1.5 block text-sm text-ink-secondary">{t("Already paid")}</span>
+            <Input {...integerField("paidInstallments")} placeholder={digits(0)} icon={Hash} />
+          </label>
         </div>
 
         <CurrencyInput
           value={form.installmentAmount}
           onChangeValue={(val) => setForm({ ...form, installmentAmount: val })}
-          placeholder="Installment amount"
+          placeholder={t("Installment amount")}
           required
         />
 
         <InputContainer leftIcon={Calendar}>
           <input
-            type="number"
-            value={form.monthlyPaymentDay}
-            onChange={(e) => setForm({ ...form, monthlyPaymentDay: e.target.value })}
+            {...integerField("monthlyPaymentDay")}
             className="w-full bg-transparent outline-none text-ink-primary placeholder:text-ink-tertiary"
-            placeholder="Monthly payment day (1-31)"
-            min="1"
-            max="31"
+            placeholder={t("Monthly payment day (1-31)")}
             required
           />
         </InputContainer>
@@ -228,27 +235,21 @@ export function LoanForm({ open, onClose, onSubmit, editingLoan }: LoanFormProps
         {editingLoan && (
           <div className="grid grid-cols-2 gap-3">
             <label className="text-xs text-ink-secondary">
-              Start month (1-12) — {loanCalendar}
+              {t("Start month (1-12) — {calendar}", { calendar: t(loanCalendar) })}
               <Input
-                type="number"
-                value={form.startMonth}
-                onChange={(e) => setForm({ ...form, startMonth: e.target.value })}
-                placeholder="1-12"
-                aria-label={`Start month (1-12) — ${loanCalendar}`}
+                {...integerField("startMonth")}
+                placeholder={digits("1-12")}
+                aria-label={t("Start month (1-12) — {calendar}", { calendar: t(loanCalendar) })}
                 icon={Calendar}
-                min="1"
-                max="12"
                 required
               />
             </label>
             <label className="text-xs text-ink-secondary">
-              Start year — {loanCalendar}
+              {t("Start year — {calendar}", { calendar: t(loanCalendar) })}
               <Input
-                type="number"
-                value={form.startYear}
-                onChange={(e) => setForm({ ...form, startYear: e.target.value })}
-                placeholder="Year"
-                aria-label={`Start year — ${loanCalendar}`}
+                {...integerField("startYear")}
+                placeholder={t("Year")}
+                aria-label={t("Start year — {calendar}", { calendar: t(loanCalendar) })}
                 icon={Hash}
                 required
               />
@@ -259,10 +260,17 @@ export function LoanForm({ open, onClose, onSubmit, editingLoan }: LoanFormProps
         <Button
           type="submit"
           className="w-full"
-          disabled={isSubmitting || !form.name || !form.totalAmount || !form.totalInstallments || !form.installmentAmount || !form.monthlyPaymentDay}
+          disabled={
+            isSubmitting ||
+            !form.name ||
+            !form.totalAmount ||
+            !form.totalInstallments ||
+            !form.installmentAmount ||
+            !form.monthlyPaymentDay
+          }
           loading={isSubmitting}
         >
-          {editingLoan ? "Save Changes" : "Add Loan"}
+          {editingLoan ? t("Save Changes") : t("Add Loan")}
         </Button>
       </form>
     </BottomSheet>

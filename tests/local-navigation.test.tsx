@@ -36,7 +36,7 @@ test("tabs change the local screen without Next route requests or duplicate hist
   for (const [tab, path, title] of [
     ["Report", "/dashboard", "Dashboard"],
     ["Portfolio", "/investments", "Portfolio"],
-    ["Setting", "/settings", "Settings"],
+    ["Settings", "/settings", "Settings"],
     ["Add", "/add", "Add transaction"],
   ]) {
     const link = screen.getByRole("link", { name: tab });
